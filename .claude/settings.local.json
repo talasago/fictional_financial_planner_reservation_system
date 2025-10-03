@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(gh run view:*)",
-      "Bash(bin/rubocop:*)"
+      "Bash(bin/rubocop:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh run list:*)"
     ],
     "deny": [],
     "ask": []
