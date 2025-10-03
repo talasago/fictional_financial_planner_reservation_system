@@ -7,7 +7,7 @@ Rails.application.routes.draw do
 
   # API routes
   namespace :api do
-    resources :tmp_messages, only: [:index]
+    resources :tmp_messages, only: [ :index ]
   end
 
   # Defines the root path route ("/")
