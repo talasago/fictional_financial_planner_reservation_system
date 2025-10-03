@@ -72,7 +72,7 @@ jobs:
         env:
           RAILS_ENV: test
           DATABASE_URL: mysql2://127.0.0.1:3306
-        run: bin/rails db:create db:ridgepole:apply
+        run: bin/rails db:create && bundle exec ridgepole -c config/database.yml -E test --apply -f db/Schemafile
 
       - name: Run tests
         env:
