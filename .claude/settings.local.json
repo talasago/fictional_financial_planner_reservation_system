@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh run view:*)",
+      "Bash(bin/rubocop:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
