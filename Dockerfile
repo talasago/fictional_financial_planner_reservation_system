@@ -17,13 +17,21 @@ ARG RUBY_VERSION=3.4.6
 # Development Environment (Dev Containers)
 # ============================================================================
 
-FROM docker.io/library/ruby:$RUBY_VERSION AS development
+FROM docker.io/library/ruby:$RUBY_VERSION-slim AS development
 
 # Install development dependencies
-RUN apt-get update -qq && apt-get install -y \
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y \
     build-essential \
+    curl \
+    default-libmysqlclient-dev \
     default-mysql-client \
-    && rm -rf /var/lib/apt/lists/*
+    git \
+    libjemalloc2 \
+    libvips \
+    libyaml-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Create vscode user for development
 RUN useradd -ms /bin/bash vscode && \
