@@ -55,9 +55,6 @@ RUN useradd -ms /bin/bash vscode && \
     mkdir -p /workspace && \
     chown -R vscode:vscode /workspace
 
-# Install Rails 8
-RUN gem install rails -v '~> 8.0'
-
 # Set bundle path and permissions for vscode user
 ENV BUNDLE_PATH="/usr/local/bundle"
 RUN mkdir -p $BUNDLE_PATH && \
