@@ -4,7 +4,8 @@
       "Bash(gh run view:*)",
       "Bash(bin/rubocop:*)",
       "Bash(gh pr view:*)",
-      "Bash(gh run list:*)"
+      "Bash(gh run list:*)",
+      "Bash(docker-compose:*)"
     ],
     "deny": [],
     "ask": []
