@@ -51,9 +51,7 @@ test:
 production:
   primary: &primary_production
     <<: *default
-    database: workspace_production
-    username: workspace
-    password: <%= ENV["WORKSPACE_DATABASE_PASSWORD"] %>
+    url: <%= ENV["DATABASE_URL"] %>
   cache:
     <<: *primary_production
     database: workspace_production_cache
