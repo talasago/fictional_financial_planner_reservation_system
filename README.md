@@ -71,6 +71,27 @@ Execute the test suite:
 bin/rails test
 ```
 
+## Deployment
+
+### Render + Aiven MySQL
+
+This application can be deployed on Render with Aiven MySQL database.
+
+#### Required Environment Variables
+
+Set the following environment variables in your Render service:
+
+```bash
+DATABASE_URL=<Aiven Service URI with ssl-mode=REQUIRED>
+RAILS_ENV=production
+RAILS_MASTER_KEY=<your-master-key>
+```
+
+#### Notes
+- Aiven uses SSL certificates signed by trusted CAs, so no custom CA certificate is needed
+- The `ssl-mode=REQUIRED` parameter ensures encrypted connections
+- Make sure your Aiven firewall settings allow connections from Render IP addresses if required
+
 ## Code quality checks
 
 ### Linting
