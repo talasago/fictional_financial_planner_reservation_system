@@ -108,9 +108,13 @@ kamal deploy                     # アプリケーションデプロイ
 
 ## テスト
 
-- **フレームワーク**: Minitest (Railsデフォルト)
-- **テストヘルパー**: `test/test_helper.rb`
-- **テスト配置**: `test/`ディレクトリ配下のサブディレクトリ（models、controllersなど）
+- **フレームワーク**: RSpec
+- **テストヘルパー**: `spec/spec_helper.rb`, `spec/rails_helper.rb`
+- **テスト配置**: `spec/`ディレクトリ配下のサブディレクトリ（models、controllers、requestsなど）
+- **補助ツール**:
+  - **FactoryBot**: テストデータの生成
+  - **Faker**: ダミーデータの生成
+  - **Shoulda Matchers**: モデルのバリデーションやアソシエーションテスト用マッチャー
 
 ## デプロイメントプラットフォーム
 

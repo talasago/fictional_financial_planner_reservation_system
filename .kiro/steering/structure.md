@@ -55,15 +55,17 @@ db/
 └── seeds.rb             # 開発用シードデータ
 ```
 
-### `/test` - テストスイート
+### `/spec` - テストスイート
 
 ```
-test/
+spec/
 ├── controllers/         # コントローラーテスト
 ├── models/              # モデルテスト
-├── integration/         # 統合テスト
-├── fixtures/            # テストデータ
-└── test_helper.rb       # テスト設定
+├── requests/            # リクエストテスト（統合テスト）
+├── factories/           # FactoryBotファクトリ定義
+├── support/             # テストサポートファイル
+├── spec_helper.rb       # RSpec基本設定
+└── rails_helper.rb      # Rails環境設定
 ```
 
 ## コード組織パターン
@@ -130,8 +132,12 @@ end
 - **ドットファイル**: `.filename` (例: `.rubocop.yml`)
 
 ### テストファイル
-- **パターン**: `{source_file}_test.rb` (例: `tmp_message_test.rb`)
-- **配置**: `test/`ディレクトリ配下でソースファイル構造をミラー
+- **パターン**: `{source_file}_spec.rb`（例: `tmp_message_spec.rb`）
+- **配置**: `spec/`ディレクトリ配下でソースファイル構造をミラー
+
+### FactoryBotファイル
+- **パターン**: `{model_name}.rb`（例: `tmp_messages.rb`）
+- **配置**: `spec/factories/`ディレクトリ
 
 ## インポート組織
 
@@ -180,9 +186,10 @@ require_relative "boot"      # アプリケーション
 
 ### テスト
 - すべてのモデルとコントローラーのテストを記述
-- テストデータにはfixturesを使用
-- 重要なユーザーフローには統合テストを実施
+- テストデータにはFactoryBotを使用
+- 重要なユーザーフローにはリクエストテスト（request specs）を実施
 - ビジネスロジックにテストカバレッジを確保
+- モデルのバリデーションとアソシエーションテストにはShouldaMatchersを活用
 
 ### コード品質
 - RuboCop Rails Omakaseスタイルガイドに従う

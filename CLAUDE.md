@@ -19,10 +19,10 @@ bin/rails db:seed                 # シードデータの読み込み
 ### 開発
 ```bash
 bin/rails server                  # 開発サーバー起動（ポート3000）
-bin/rails test                    # テストスイート実行
+bundle exec rspec                 # テストスイート実行
 bin/rails console                 # Railsコンソールを開く
-bin/rails test test/path/to/specific_test.rb  # 単一テストファイル実行
-bin/rails test test/path/to/specific_test.rb:line_number  # 単一テスト実行
+bundle exec rspec spec/path/to/specific_spec.rb  # 単一テストファイル実行
+bundle exec rspec spec/path/to/specific_spec.rb:line_number  # 単一テスト実行
 ```
 
 ### コード品質
@@ -94,10 +94,14 @@ end
 - ヘルスチェックエンドポイントは`/up`（アプリが正常な場合200を返す）
 
 ## テスト戦略
-- **フレームワーク**: Minitest（Railsデフォルト）
-- **テスト配置**: `test/`ディレクトリ配下でソース構造をミラー
-- **命名**: `{source_file}_test.rb`（例: `tmp_message_test.rb`）
-- **テスト実行**: 全テストは`bin/rails test`、単一テストはファイルパスを指定
+- **フレームワーク**: RSpec
+- **テスト配置**: `spec/`ディレクトリ配下でソース構造をミラー
+- **命名**: `{source_file}_spec.rb`（例: `tmp_message_spec.rb`）
+- **テスト実行**: 全テストは`bundle exec rspec`、単一テストはファイルパスを指定
+- **補助ツール**:
+  - FactoryBot: テストデータの生成
+  - Faker: ダミーデータの生成
+  - Shoulda Matchers: モデルのバリデーションやアソシエーションテスト用マッチャー
 
 ## デプロイメント
 
@@ -141,7 +145,8 @@ end
 ### ファイル命名
 - モデル: `snake_case.rb`（例: `tmp_message.rb`）
 - コントローラー: `{resource}_controller.rb`（例: `tmp_messages_controller.rb`）
-- テスト: `{source_file}_test.rb`（例: `tmp_message_test.rb`）
+- RSpecテスト: `{source_file}_spec.rb`（例: `tmp_message_spec.rb`）
+- FactoryBot: `{model_name}.rb`（例: `tmp_messages.rb`、配置: `spec/factories/`）
 
 ## 技術スタック
 
