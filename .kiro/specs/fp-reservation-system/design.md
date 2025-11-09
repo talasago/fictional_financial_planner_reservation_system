@@ -2,7 +2,7 @@
 
 ## 概要
 
-本機能は、ファイナンシャルプランナー（FP）予約システムのバックエンドAPIを提供する。既存のRails 8.0.3 API専用アプリケーションに対し、ユーザー管理、FP管理、予約枠管理、予約管理の4つの主要ドメインを追加する。
+本機能は、ファイナンシャルプランナー（FP）予約システムのバックエンドAPIを提供する。既存のRails 8.0.3 API専用アプリケーションに対し、ユーザー管理（roleベース：顧客・FP）、予約枠管理、予約管理の3つの主要ドメインを追加する。
 
 **目的:** ユーザーとファイナンシャルプランナー間の相談予約を管理するRESTful APIを提供し、シームレスな予約体験を実現する。
 
@@ -11,7 +11,7 @@
 - ファイナンシャルプランナー: 予約枠を管理し、予約を確認する
 - フロントエンドアプリケーション開発者: APIを利用してWebやモバイルアプリケーションを構築する
 
-**影響:** 現在の空のAPIアプリケーション（`/api`名前空間のみ定義済み）に対し、4つの新規ドメインモデル、9つのAPIエンドポイント、認証ミドルウェアを追加する。
+**影響:** 現在の空のAPIアプリケーション（`/api`名前空間のみ定義済み）に対し、3つの新規ドメインモデル（User, TimeSlot, Reservation）、8つのAPIエンドポイント、JWT認証機構を追加する。
 
 ### 目標
 
@@ -26,8 +26,8 @@
 - パスワードベース認証（将来的な拡張として検討）
 - 予約のキャンセル・変更機能（本フェーズでは対象外）
 - 通知機能（メール・プッシュ通知）
-- 複数拠点・複数FPの一括検索機能
-- 決済機能との統合
+- FPの専門分野（specialty）管理（将来的な拡張として検討）
+- ユーザー情報の更新機能（`PUT /api/users/:id`エンドポイント）
 
 ## アーキテクチャ
 
@@ -48,11 +48,12 @@
 - RSpecベースのテスト構成
 
 **新規追加コンポーネント:**
-- 4つのドメインモデル: `User`, `FinancialPlanner`, `TimeSlot`, `Reservation`
-- 4つのAPIコントローラー: `UsersController`, `FinancialPlannersController`, `TimeSlotsController`, `ReservationsController`
-- 認証機能: セッションベース認証ミドルウェア（`ApplicationController`に追加）
+- 3つのドメインモデル: `User`（roleベース：customer/financial_planner）, `TimeSlot`, `Reservation`
+- 3つのAPIコントローラー: `UsersController`, `TimeSlotsController`, `ReservationsController`
+- 認証機能: JWTトークンベース認証（`ApplicationController`と`JsonWebToken`ライブラリクラス）
+- 認可機能: roleベース認可メソッド（`authorize_financial_planner!`）
 - バリデーション: モデルレイヤーでのビジネスルール実装
-- カスタムバリデーター: 営業時間検証用（`TimeSlotValidator`）
+- カスタムバリデーター: 営業時間検証用（`TimeSlotValidator`、`app/models/validators/`配下）
 
 ### 高レベルアーキテクチャ
 
@@ -62,11 +63,10 @@ graph TB
 
     subgraph "Rails API Application"
         Routes[ルーター<br/>/api/*]
-        Auth[認証ミドルウェア<br/>ApplicationController]
+        Auth[JWT認証<br/>ApplicationController]
 
         subgraph "Presentation Layer"
             UC[UsersController]
-            FPC[FinancialPlannersController]
             TSC[TimeSlotsController]
             RC[ReservationsController]
         end
@@ -81,13 +81,12 @@ graph TB
             end
 
             subgraph "Aggregates & Entities"
-                U[User]
-                FP[FinancialPlanner]
+                U[User<br/>role: customer/financial_planner]
                 TS[TimeSlot]
                 R[Reservation<br/>集約ルート]
             end
 
-            subgraph "Validators"
+            subgraph "Validators (models/validators)"
                 TSV[TimeSlotValidator]
             end
         end
@@ -98,7 +97,6 @@ graph TB
     Client --> Routes
     Routes --> Auth
     Auth --> UC
-    Auth --> FPC
     Auth --> TSC
     Auth --> RC
 
@@ -106,17 +104,15 @@ graph TB
     AS_CR --> R
 
     UC --> U
-    FPC --> FP
     TSC --> TS
 
     TSV --> BH
     TS --> TSV
     R --> TS
     R --> U
-    TS --> FP
+    TS --> U
 
     U --> DB
-    FP --> DB
     TS --> DB
     R --> DB
 ```
@@ -124,10 +120,11 @@ graph TB
 **アーキテクチャ統合:**
 - **保持される既存パターン:** API専用モード、Ridgepoleスキーマ管理、RSpecテスト構成、`/api`名前空間
 - **新規コンポーネントの根拠:**
-  - 4つのドメインモデルは要件の主要エンティティに対応
+  - 3つのドメインモデルは要件の主要エンティティに対応（Userはroleで顧客・FPを統合）
   - カスタムバリデーターは複雑な営業時間ルールをカプセル化
-  - セッションベース認証は既存のRails機構を活用しシンプルに実装
-- **技術スタック整合性:** Ruby 3.4.6、Rails 8.0.3、MySQL 8+、RSpec、FactoryBot、Shoulda Matchersという確立されたスタックを踏襲
+  - JWTトークンベース認証でRESTful API原則（ステートレス）に準拠、モバイル・クロスオリジン対応を実現
+  - roleベース認可でシンプルなアクセス制御を実装
+- **技術スタック整合性:** Ruby 3.4.6、Rails 8.0.3、MySQL 8+、RSpec、FactoryBot、Shoulda Matchersという確立されたスタックを踏襲（JWTライブラリのみ追加）
 - **ステアリング準拠:** `structure.md`, `tech.md`, `product.md`で定義されたRails API専用設計、Ridgepole管理、RESTful設計原則に完全準拠
 
 ## 技術スタック整合性
@@ -142,33 +139,34 @@ graph TB
 - **Solid Cache/Queue/Cable:** 本フェーズでは未使用、将来的な通知機能実装時に活用
 
 **新規導入ライブラリ:**
-なし（すべて既存のRails標準機能とインストール済みgemで実装可能）
+- **jwt:** JSON Web Token認証の実装に使用（ステートレス認証、トークン生成・検証）
 
 ### 主要設計決定
 
-#### 決定1: セッションベース認証（パスワードレス）
+#### 決定1: JWTトークンベース認証（パスワードレス）
 
-**決定:** Cookie-basedセッションによるパスワードレス認証を実装
+**決定:** JWT（JSON Web Token）によるパスワードレス認証を実装
 
-**コンテキスト:** 要件1.3「ユーザーIDでログイン、パスワード不要」という簡易認証要求に対応する必要がある
+**コンテキスト:** 要件1.3「ユーザーIDでログイン、パスワード不要」という簡易認証要求に対応しつつ、API専用アプリケーションとして、クロスオリジン対応、ステートレス設計が必要
 
 **代替案:**
-1. **JWT（JSON Web Token）:** ステートレス、フロントエンド向き、実装複雑
-2. **OAuth2/OpenID Connect:** 外部認証プロバイダー、本要件にはオーバースペック
-3. **セッションベース（選択）:** Rails標準機能、シンプル、開発速度優先
+1. **JWT（選択）:** ステートレス、REST原則準拠、クロスオリジン・モバイル対応が容易
+2. **セッションベース（Cookie）:** Rails標準だがCORS・SameSite Cookie問題、ステートフル
+3. **OAuth2/OpenID Connect:** 外部認証プロバイダー、本要件にはオーバースペック
 
 **選択アプローチ:**
-Railsの`session`ストアを使用し、`ApplicationController`に`current_user`と`current_financial_planner`ヘルパーメソッドを実装。ログイン時にユーザーIDまたはFP IDをセッションに保存する。
+`jwt` gemを使用し、`ApplicationController`に`Authorization`ヘッダーベースの認証機構を実装。ログイン時にユーザーIDをペイロードに含むJWTトークンを生成・返却し、クライアントは以降のリクエストで`Authorization: Bearer <token>`ヘッダーで送信する。
 
 **根拠:**
-- Rails標準機能で追加依存なし
-- 要件の「パスワードレス認証」に完全対応
-- 初期開発フェーズに適したシンプルさ
-- 将来的なOAuth統合への移行パスが明確
+- RESTful API設計原則（ステートレス）に完全準拠
+- CORS問題なし（ヘッダーベース）
+- 水平スケーリングが容易（セッションストア不要）
+- SPA（React/Vue等）との統合が標準的
+- トークン有効期限による自動セッション管理
 
 **トレードオフ:**
-- **獲得:** 実装速度、メンテナンス容易性、デバッグ容易性
-- **犠牲:** スケーラビリティ（セッションストア依存）、マイクロサービス間認証の柔軟性
+- **獲得:** スケーラビリティ、クロスオリジン対応、モバイル対応、REST原則準拠、ステートレス設計
+- **犠牲:** 最小限の外部依存（`jwt` gem）の追加、トークン失効管理の実装複雑性（本フェーズでは対象外）
 
 #### 決定2: カスタムバリデーターによる営業時間ルール実装
 
@@ -182,7 +180,7 @@ Railsの`session`ストアを使用し、`ApplicationController`に`current_user
 3. **カスタムバリデーター（選択）:** ActiveModel統合、テスト容易、再利用可能
 
 **選択アプローチ:**
-`app/validators/time_slot_validator.rb`を作成し、`ActiveModel::Validator`を継承。曜日判定、時間範囲チェック、30分間隔検証ロジックをカプセル化。
+`app/models/validators/time_slot_validator.rb`を作成し、`ActiveModel::Validator`を継承。曜日判定、時間範囲チェック、30分間隔検証ロジックをカプセル化。
 
 **根拠:**
 - ActiveModelとの自然な統合
@@ -194,31 +192,35 @@ Railsの`session`ストアを使用し、`ApplicationController`に`current_user
 - **獲得:** テスト容易性、保守性、再利用性、関心の分離
 - **犠牲:** クラス数の増加（軽微）
 
-#### 決定3: 楽観的ロック無し、データベース制約による予約競合防止
+#### 決定3: 悲観的ロックによる予約競合防止
 
-**決定:** `time_slots`テーブルに`reserved`ブール値カラムを追加し、データベーストランザクションとユニーク制約で予約競合を防止
+**決定:** `time_slots`テーブルに`reserved`ブール値カラムを追加し、悲観的ロック（`SELECT FOR UPDATE`）とトランザクションで予約競合を確実に防止
 
-**コンテキスト:** 要件3.3「既に予約済みの枠を予約しようとした場合、HTTP 409で拒否」という同時実行制御要求に対応
+**コンテキスト:** 要件3.3「既に予約済みの枠を予約しようとした場合、HTTP 409で拒否」という同時実行制御要求に対応。同時リクエストによる重複予約を完全に防止する必要がある
 
 **代替案:**
 1. **楽観的ロック（`lock_version`）:** Active Record標準、競合検出が遅延、UX影響大
-2. **悲観的ロック（`SELECT FOR UPDATE`）:** デッドロック懸念、複雑性増
-3. **データベース制約+トランザクション（選択）:** データ整合性をDB層で保証、シンプル
+2. **悲観的ロック（選択）:** `SELECT FOR UPDATE`で確実な排他制御、同時実行制御が確実
+3. **データベース制約のみ:** Check-then-actパターンでは競合発生、不十分
 
 **選択アプローチ:**
 1. `time_slots.reserved`カラム（デフォルト`false`）を追加
-2. `Reservation`作成時にトランザクション内で`TimeSlot#reserved`を`true`に更新
-3. `TimeSlot`モデルに`validates :reserved, uniqueness: { scope: [:financial_planner_id, :start_time] }`を追加
+2. `Reservation`作成時にトランザクション内で以下を実行：
+   - `TimeSlot.lock.find(id)` で悲観的ロック取得
+   - ロック取得後に `reserved?` をチェック
+   - `reserved: false` の場合のみ予約作成と `reserved: true` 更新
+3. `time_slot_id`のユニーク制約で二重保護
 
 **根拠:**
-- データ整合性がデータベース層で保証される
-- アプリケーションロジックがシンプル
-- MySQLのトランザクション分離レベル（READ COMMITTED）で十分
-- 予約ボリュームが中規模想定（大規模には別途対策必要）
+- 悲観的ロックにより、同時リクエストが確実に直列化される
+- Check-then-actの競合条件（race condition）を完全に排除
+- MySQLのInnoDB行ロック機構を活用
+- デッドロックリスクは低い（予約枠単位のロック、ロック保持時間が短い）
+- データ整合性がアプリケーション層とデータベース層の両方で保証
 
 **トレードオフ:**
-- **獲得:** データ整合性の確実性、実装のシンプルさ、デバッグ容易性
-- **犠牲:** 超高負荷時のパフォーマンス（本要件では許容範囲）
+- **獲得:** データ整合性の確実性、同時実行制御の正確性、競合条件の完全排除
+- **犠牲:** 楽観的ロックと比較して若干のパフォーマンス低下（本要件では許容範囲）
 
 #### 決定4: バリューオブジェクトによる営業時間ルールのカプセル化
 
@@ -244,30 +246,31 @@ Railsの`session`ストアを使用し、`ApplicationController`に`current_user
 - **獲得:** 保守性、再利用性、テスト容易性、ドメイン知識の明示化
 - **犠牲:** クラス数の増加（軽微）
 
-#### 決定5: 集約ルートによる不変条件の保証
+#### 決定5: 明示的メソッドによる不変条件の保証（中間アプローチ）
 
-**決定:** `Reservation`モデルを集約ルートとして強化し、`TimeSlot.reserved`状態の整合性をドメインモデル層で保証
+**決定:** `Reservation`モデルに明示的なファクトリーメソッド・削除メソッドを実装し、`TimeSlot.reserved`状態の整合性をドメインモデル層で保証（コールバックは使用しない）
 
-**コンテキスト:** 現在の設計では「`reserved: true` ⇔ `reservation`が存在」という不変条件の維持がコントローラー層の責任となっており、データ整合性リスクが存在
+**コンテキスト:** 「`reserved: true` ⇔ `reservation`が存在」という不変条件の維持が必要だが、ActiveRecordコールバックに依存するとコールバック地獄に陥るリスクがある
 
 **代替案:**
-1. **コントローラー層で管理（現状）:** シンプルだが整合性保証が弱い
-2. **データベーストリガー:** 整合性は確実だがアプリケーションロジックがDB層に漏洩
-3. **集約ルート（選択）:** DDDパターン、ドメインモデルが不変条件を保証
+1. **コントローラー層で管理:** シンプルだが整合性保証が弱い、コードの重複
+2. **コールバック（after_create/after_destroy）:** 自動的だがコールバック地獄のリスク、テストが複雑
+3. **明示的メソッド（選択）:** 明示的で理解しやすい、コールバック地獄を回避
 
 **選択アプローチ:**
-1. `Reservation`に`create_with_time_slot!`クラスメソッドを追加し、予約作成とバリデーションを集約
-2. `after_create`/`after_destroy`コールバックで`TimeSlot.reserved`の自動更新を実装
-3. `TimeSlot`の状態変更を`Reservation`のライフサイクルに完全に連動
+1. `Reservation`に`create_with_time_slot!`クラスメソッドを追加し、予約作成 + `reserved`更新をトランザクション内で明示的に実行
+2. `Reservation`に`destroy_and_release_slot!`インスタンスメソッドを追加し、予約削除 + 枠解放をトランザクション内で明示的に実行
+3. `after_create`/`after_destroy`コールバックは使用せず、呼び出し側が明示的にメソッドを選択
 
 **根拠:**
 - データ整合性の保証がドメインモデル層に移動し、コントローラーがシンプルに
-- 将来の予約キャンセル機能実装時、`Reservation#destroy`で自動的に`reserved: false`に戻る
-- DDDの集約パターンに準拠し、トランザクション境界が明確
+- コールバック地獄を回避し、明示的でテストしやすい
+- 何が起こっているか一目瞭然（`destroy_and_release_slot!`を呼べば枠が解放されることが明確）
+- 柔軟性が高い（通常の`destroy`も使える、必要に応じて選択可能）
 
 **トレードオフ:**
-- **獲得:** データ整合性の確実性、ドメインロジックの集約、将来の拡張性
-- **犠牲:** ActiveRecordコールバックへの依存（Rails標準パターンのため許容範囲）
+- **獲得:** 明示性、コールバック地獄の回避、テスト容易性、柔軟性
+- **犠牲:** 呼び出し側が正しいメソッドを選択する責任（ドキュメント・レビューでカバー）
 
 #### 決定6: アプリケーションサービスによるユースケース調整
 
@@ -295,6 +298,29 @@ Railsの`session`ストアを使用し、`ApplicationController`に`current_user
 - **獲得:** テスト容易性、責任の分離、再利用性、クリーンアーキテクチャ準拠
 - **犠牲:** クラス数の増加、従来のRailsパターンからの逸脱（学習コスト）
 
+**適用範囲:**
+
+アプリケーションサービスは、以下の条件を**2つ以上**満たすユースケースにのみ適用する：
+
+1. 複数モデルの協調更新が必要
+2. 明示的なトランザクション管理が必要
+3. 複雑なビジネスルール（バリデーション以外）が存在
+4. 状態遷移ロジックが存在
+5. 非HTTP経由での再利用が想定される
+
+**適用対象:**
+- ✅ `ReservationsController#create`（条件1,2,3,4,5をすべて満たす）
+  - 複雑なトランザクション（悲観的ロック + TimeSlot.reserved更新）
+  - ビジネスルール（予約可否判定、状態遷移）
+- ❌ `UsersController`（条件を満たさない - シンプルなCRUD）
+- ❌ `TimeSlotsController`（条件を満たさない - バリデーションはモデル層で処理）
+
+**将来的な拡張:**
+- ユーザー登録時に通知送信が必要になった場合 → `UseCases::ApplicationServices::Users::RegisterUser`を導入
+- 予約枠削除時に複雑なキャンセルロジックが必要になった場合 → `UseCases::ApplicationServices::TimeSlots::DeleteTimeSlot`を導入
+
+これにより、「今は不要だが、必要になった時点で導入可能」という柔軟性を保証する。
+
 ### クリーンアーキテクチャとDDDのエッセンス適用
 
 本設計は、Railsの規約を尊重しつつ、クリーンアーキテクチャとDDDのエッセンスを適用する。
@@ -312,13 +338,13 @@ app/
 ├── domain/                         # ドメイン層
 │   └── value_objects/
 │       └── business_hours.rb
-├── models/                         # ドメイン層（集約ルート、エンティティ）
-│   ├── reservation.rb              # 集約ルート
-│   ├── time_slot.rb
-│   ├── user.rb
-│   └── financial_planner.rb
-└── validators/                     # ドメイン層（バリデーション）
-    └── time_slot_validator.rb
+└── models/                         # ドメイン層（集約ルート、エンティティ、バリデーション）
+    ├── reservation.rb              # 集約ルート
+    ├── time_slot.rb
+    ├── user.rb
+    ├── financial_planner.rb
+    └── validators/                 # バリデーション
+        └── time_slot_validator.rb
 ```
 
 **各層の責任:**
@@ -340,9 +366,9 @@ app/
 - ActiveRecordを活用しつつ、十分にビジネスロジックをカプセル化可能
 
 **DDD適用範囲:**
-- **適用:** バリューオブジェクト、集約ルート、ユビキタス言語（ドメイン用語の統一）
+- **適用:** バリューオブジェクト、集約ルート
 - **部分適用:** エンティティ（ActiveRecordと統合）
-- **非適用:** リポジトリパターン（ActiveRecordを活用）、ドメインイベント（将来的な拡張として検討）
+- **非適用:** リポジトリパターン（ActiveRecordを活用）
 
 ## システムフロー
 
@@ -415,29 +441,29 @@ flowchart TD
     CreateTS --> Validate[TimeSlotValidator<br/>実行]
 
     Validate --> CheckDay{曜日判定}
-    CheckDay -->|日曜日| RejectSunday[バリデーションエラー<br/>Sunday not allowed]
+    CheckDay -->|日曜日| RejectSunday[バリデーションエラー<br/>日曜日は営業していません]
     CheckDay -->|平日| CheckWeekdayTime{時刻チェック<br/>10:00-17:30?}
     CheckDay -->|土曜日| CheckSaturdayTime{時刻チェック<br/>11:00-14:30?}
 
-    CheckWeekdayTime -->|No| RejectTime[バリデーションエラー<br/>Invalid time]
+    CheckWeekdayTime -->|No| RejectTime[バリデーションエラー<br/>営業時間外]
     CheckWeekdayTime -->|Yes| CheckInterval{30分刻み<br/>00分/30分?}
     CheckSaturdayTime -->|No| RejectTime
     CheckSaturdayTime -->|Yes| CheckInterval
 
-    CheckInterval -->|No| RejectInterval[バリデーションエラー<br/>Invalid interval]
+    CheckInterval -->|No| RejectInterval[バリデーションエラー<br/>無効な時刻間隔]
     CheckInterval -->|Yes| CheckDuplicate{重複チェック<br/>同一FP・時刻?}
 
-    CheckDuplicate -->|重複あり| Conflict[422 Unprocessable Entity<br/>Duplicate time slot]
+    CheckDuplicate -->|重複あり| Conflict[409 Conflict<br/>予約枠が重複しています]
     CheckDuplicate -->|なし| Save[DB保存<br/>time_slots INSERT]
 
     Save --> Success[201 Created<br/>予約枠レスポンス]
 
-    RejectSunday --> Error[422 Unprocessable Entity]
-    RejectTime --> Error
-    RejectInterval --> Error
+    RejectSunday --> ValidationError[422 Unprocessable Entity<br/>バリデーションエラー]
+    RejectTime --> ValidationError
+    RejectInterval --> ValidationError
     Unauth --> End([終了])
     Conflict --> End
-    Error --> End
+    ValidationError --> End
     Success --> End
 ```
 
@@ -446,11 +472,12 @@ flowchart TD
 | 要件 | 要件概要 | コンポーネント | インターフェース | フロー |
 |------|---------|--------------|----------------|--------|
 | 1.1 | ユーザー登録 | `User`, `UsersController` | `POST /api/users` | - |
-| 1.2 | FP登録 | `FinancialPlanner`, `FinancialPlannersController` | `POST /api/financial_planners` | - |
+| 1.2 | FP登録 | `User`, `UsersController` | `POST /api/users` | - |
 | 1.3 | ログイン | `ApplicationController#login` | `POST /api/login` | - |
 | 1.4 | ログアウト | `ApplicationController#logout` | `DELETE /api/logout` | - |
 | 1.5 | 未認証アクセス拒否 | `ApplicationController#authenticate_request!` | すべての保護エンドポイント | - |
-| 1.6 | プロフィール閲覧 | `UsersController#show`, `FinancialPlannersController#show` | `GET /api/users/:id`, `GET /api/financial_planners/:id` | - |
+| 1.6 | プロフィール閲覧 | `UsersController#show` | `GET /api/users/:id` | - |
+| - | FP一覧取得 | `UsersController#index` | `GET /api/financial_planners` | - |
 | 2.1-2.5 | 予約枠作成・検証 | `TimeSlot`, `TimeSlotValidator`, `TimeSlotsController` | `POST /api/time_slots` | 予約枠作成・営業時間検証フロー |
 | 2.6-2.7 | 予約枠削除 | `TimeSlotsController#destroy`, `TimeSlot` | `DELETE /api/time_slots/:id` | - |
 | 2.8 | 予約枠閲覧 | `TimeSlotsController#index` | `GET /api/time_slots?financial_planner_id=X` | - |
@@ -507,9 +534,9 @@ module Domain
       # エラーメッセージを取得
       # @return [String] バリデーションエラーメッセージ
       def error_message
-        return "cannot be on Sunday" if sunday?
-        return "must be at 00 or 30 minutes" unless valid_interval?
-        weekday? ? "must be between 10:00 and 17:30 on weekdays" : "must be between 11:00 and 14:30 on Saturday"
+        return "日曜日は営業していません" if sunday?
+        return "00分または30分である必要があります" unless valid_interval?
+        weekday? ? "平日は10:00から17:30の間である必要があります" : "土曜日は11:00から14:30の間である必要があります"
       end
 
       # クラスメソッドでの利用
@@ -597,9 +624,9 @@ module UseCases
             Reservation.create_with_time_slot!(user: user, time_slot: time_slot)
           end
         rescue ActiveRecord::RecordNotFound
-          raise TimeSlotNotFoundError, "TimeSlot with id #{time_slot_id} not found"
+          raise TimeSlotNotFoundError, "ID #{time_slot_id} の予約枠が見つかりません"
         rescue Reservation::TimeSlotAlreadyReservedError
-          raise TimeSlotNotAvailableError, "TimeSlot is already reserved"
+          raise TimeSlotNotAvailableError, "予約枠は既に予約されています"
         end
 
         class TimeSlotNotFoundError < StandardError; end
@@ -626,20 +653,20 @@ end
 - `ActiveRecord::RecordNotFound` → `TimeSlotNotFoundError`（ドメイン例外）
 - `Reservation::TimeSlotAlreadyReservedError` → `TimeSlotNotAvailableError`（ドメイン例外）
 
-### 認証・セッション管理
+### 認証・認可管理
 
 #### ApplicationController（拡張）
 
 **責任と境界**
-- **主要責任:** すべてのAPIコントローラーの基底クラスとして、認証・セッション管理機能を提供
-- **ドメイン境界:** 横断的関心事（認証）
-- **データ所有権:** セッションデータ（`session[:user_id]`, `session[:financial_planner_id]`）
-- **トランザクション境界:** なし（セッション操作はRailsが管理）
+- **主要責任:** すべてのAPIコントローラーの基底クラスとして、JWT認証・roleベース認可機能を提供
+- **ドメイン境界:** 横断的関心事（認証・認可）
+- **データ所有権:** なし（JWTトークンからユーザー情報を抽出）
+- **トランザクション境界:** なし（認証処理のみ）
 
 **依存関係**
-- **インバウンド:** すべてのAPIコントローラー（`UsersController`, `FinancialPlannersController`, `TimeSlotsController`, `ReservationsController`）
-- **アウトバウンド:** `User`モデル、`FinancialPlanner`モデル
-- **外部:** Railsセッションストア（デフォルトでCookieStore）
+- **インバウンド:** すべてのAPIコントローラー（`UsersController`, `TimeSlotsController`, `ReservationsController`）
+- **アウトバウンド:** `User`モデル、`JsonWebToken`ライブラリクラス
+- **外部:** HTTPヘッダー（`Authorization: Bearer <token>`）
 
 **契約定義**
 
@@ -647,50 +674,96 @@ end
 ```ruby
 # app/controllers/application_controller.rb
 class ApplicationController < ActionController::API
-  include ActionController::Cookies  # API modeでもCookie使用
+  before_action :authenticate_request!
 
-  # 現在ログイン中のユーザーを取得
-  # @return [User, nil] ログイン中のユーザー、またはnil
+  private
+
+  # リクエストヘッダーからJWTトークンを検証し、現在のユーザーを設定
+  # @return [void]
+  def authenticate_request!
+    token = extract_token_from_header
+    decoded = JsonWebToken.decode(token)
+    @current_user = User.find_by(id: decoded[:user_id]) if decoded
+  rescue JsonWebToken::DecodeError
+    render json: { error: '認証が必要です' }, status: :unauthorized
+  end
+
+  # 現在認証されているユーザーを取得
+  # @return [User, nil] 認証済みユーザー、またはnil
   def current_user
-    @current_user ||= User.find_by(id: session[:user_id]) if session[:user_id]
+    @current_user
   end
 
-  # 現在ログイン中のFPを取得
-  # @return [FinancialPlanner, nil] ログイン中のFP、またはnil
-  def current_financial_planner
-    @current_financial_planner ||= FinancialPlanner.find_by(id: session[:financial_planner_id]) if session[:financial_planner_id]
+  # FP権限を持つユーザーのみアクセス可能にする認可フィルター
+  # @raise [ActionController::ForbiddenError] FP権限がない場合403を返す
+  def authorize_financial_planner!
+    render json: { error: 'アクセス権限がありません' }, status: :forbidden unless current_user&.financial_planner?
   end
 
-  # 認証必須エンドポイント用フィルター
-  # @raise [ActionController::UnauthorizedError] 未認証の場合401を返す
-  def authenticate_user!
-    render json: { error: 'Unauthorized' }, status: :unauthorized unless current_user || current_financial_planner
+  # Authorizationヘッダーからトークンを抽出
+  # @return [String, nil] JWTトークン、またはnil
+  def extract_token_from_header
+    header = request.headers['Authorization']
+    header.split(' ').last if header.present?
+  end
+end
+```
+
+**JsonWebTokenライブラリクラス:**
+```ruby
+# lib/json_web_token.rb
+class JsonWebToken
+  SECRET_KEY = Rails.application.credentials.secret_key_base
+
+  class DecodeError < StandardError; end
+
+  # ペイロードをエンコードしてJWTトークンを生成
+  # @param payload [Hash] エンコードするデータ（例: { user_id: 1 }）
+  # @param exp [Time] 有効期限（デフォルト: 24時間後）
+  # @return [String] JWTトークン
+  def self.encode(payload, exp = 24.hours.from_now)
+    payload[:exp] = exp.to_i
+    JWT.encode(payload, SECRET_KEY)
+  end
+
+  # JWTトークンをデコードしてペイロードを取得
+  # @param token [String] JWTトークン
+  # @return [HashWithIndifferentAccess] デコードされたペイロード
+  # @raise [DecodeError] トークンが無効または期限切れ
+  def self.decode(token)
+    decoded = JWT.decode(token, SECRET_KEY)[0]
+    HashWithIndifferentAccess.new(decoded)
+  rescue JWT::DecodeError, JWT::ExpiredSignature => e
+    raise DecodeError, e.message
   end
 end
 ```
 
 **事前条件:**
-- セッションストアが有効（`config.session_store`が設定済み）
+- リクエストに`Authorization: Bearer <token>`ヘッダーが含まれる（認証が必要なエンドポイントの場合）
+- トークンが`JsonWebToken.encode`で生成された有効なJWT
 
 **事後条件:**
-- `authenticate_user!`呼び出し後、`current_user`または`current_financial_planner`が非nilであることが保証される
+- `authenticate_request!`呼び出し後、`current_user`が非nilであることが保証される（有効なトークンの場合）
+- `authorize_financial_planner!`呼び出し後、`current_user.financial_planner?`がtrueであることが保証される
 
 **不変条件:**
-- 1つのセッションで`current_user`と`current_financial_planner`の両方が同時に存在しない
+- JWTトークンはステートレス（サーバー側でセッション状態を保持しない）
+- トークン有効期限は24時間（デフォルト）
 
 ### ユーザー管理ドメイン
 
 #### User（モデル）
 
 **責任と境界**
-- **主要責任:** 一般ユーザーのデータ管理と予約の所有
-- **ドメイン境界:** ユーザー管理サブドメイン
-- **データ所有権:** ユーザープロフィール情報（`name`）、関連する予約
+- **主要責任:** 顧客・FP両方のユーザーデータ管理、予約の所有（顧客として）、予約枠の所有（FPとして）
+- **ドメイン境界:** ユーザー管理サブドメイン（roleによる役割分離）
+- **データ所有権:** ユーザープロフィール情報（`name`, `role`）、関連する予約、予約枠
 - **トランザクション境界:** ユーザー作成・更新は単一トランザクション
 
 **依存関係**
-- **インバウンド:** `UsersController`, `ReservationsController`, `ApplicationController`
-- **アウトバウンド:** `Reservation`（has_many関連）
+- **インバウンド:** `UsersController`, `TimeSlotsController`, `ReservationsController`, `ApplicationController`
+- **アウトバウンド:** `Reservation`（has_many関連）、`TimeSlot`（has_many関連、FPの場合のみ使用）
 - **外部:** なし
 
 **契約定義**
@@ -699,14 +772,30 @@ end
 ```ruby
 # app/models/user.rb
 class User < ApplicationRecord
-  has_many :reservations, dependent: :destroy
+  # roleベースの区分（enum）
+  enum role: { customer: 0, financial_planner: 1 }
 
-  validates :name, presence: true, length: { maximum: 255 }
+  # アソシエーション
+  has_many :reservations, dependent: :destroy  # 顧客としての予約
+  has_many :time_slots, dependent: :destroy    # FPとしての予約枠
+
+  # バリデーション
+  validates :name, presence: { message: "を入力してください" }, length: { maximum: 255, message: "は255文字以内で入力してください" }
+  validates :role, presence: { message: "を選択してください" }
+
+  # roleスコープ
+  scope :financial_planners, -> { where(role: :financial_planner) }
+  scope :customers, -> { where(role: :customer) }
 end
 ```
 
 **バリデーション:**
-- `name`: 必須、最大255文字
+- `name`: 必須（「を入力してください」）、最大255文字（「は255文字以内で入力してください」）
+- `role`: 必須（「を選択してください」）、`customer` または `financial_planner`
+
+**role（役割）:**
+- `customer` (0): 一般ユーザー、予約を作成する
+- `financial_planner` (1): FP、予約枠を作成・管理する
 
 **状態管理:**
 - **状態:** Active（削除機能は本フェーズ対象外）
@@ -731,69 +820,27 @@ end
 **APIコントラクト:**
 | メソッド | エンドポイント | リクエスト | レスポンス | エラー |
 |---------|--------------|-----------|----------|--------|
-| POST | /api/users | `{ "name": "田中太郎" }` | `{ "id": 1, "name": "田中太郎", "created_at": "..." }` | 422（バリデーションエラー） |
-| GET | /api/users/:id | - | `{ "id": 1, "name": "田中太郎", "created_at": "..." }` | 404（未存在） |
-| PUT | /api/users/:id | `{ "name": "田中花子" }` | `{ "id": 1, "name": "田中花子", "updated_at": "..." }` | 404, 422 |
-| DELETE | /api/users/:id | - | `204 No Content` | 404 |
+| POST | /api/users | `{ "name": "田中太郎", "role": "customer" }` または `{ "name": "山田FP", "role": "financial_planner" }` | `{ "id": 1, "name": "田中太郎", "role": "customer", "created_at": "..." }` | 422（バリデーションエラー） |
+| GET | /api/users/:id | - | `{ "id": 1, "name": "田中太郎", "role": "customer", "created_at": "..." }` | 401（未認証）、404（未存在） |
+| GET | /api/financial_planners | - | `[{ "id": 2, "name": "山田FP", "role": "financial_planner", ... }, ...]`（UsersController#indexにルーティング） | 401（未認証） |
 
-### FP管理ドメイン
+**ビジネスルール:**
+- `index`アクション: `/api/financial_planners` からアクセスされた場合、`User.financial_planners` スコープを使用し、常にFP roleのユーザーのみ返す
+- `show`アクション: role問わず、指定されたIDのユーザーを返す
+- `create`アクション: 認証不要（公開エンドポイント、ユーザー登録用）
+- `show`, `index`アクション: 認証必須（`authenticate_request!`で保護）
 
-#### FinancialPlanner（モデル）
-
-**責任と境界**
-- **主要責任:** ファイナンシャルプランナーのデータ管理と予約枠の所有
-- **ドメイン境界:** FP管理サブドメイン
-- **データ所有権:** FPプロフィール情報（`name`, `specialty`）、関連する予約枠と予約
-- **トランザクション境界:** FP作成・更新は単一トランザクション
-
-**依存関係**
-- **インバウンド:** `FinancialPlannersController`, `TimeSlotsController`, `ReservationsController`, `ApplicationController`
-- **アウトバウンド:** `TimeSlot`（has_many関連）、`Reservation`（through time_slots）
-- **外部:** なし
-
-**契約定義**
-
-**データモデル契約:**
-```ruby
-# app/models/financial_planner.rb
-class FinancialPlanner < ApplicationRecord
-  has_many :time_slots, dependent: :destroy
-  has_many :reservations, through: :time_slots
-
-  validates :name, presence: true, length: { maximum: 255 }
-  validates :specialty, presence: true, length: { maximum: 255 }
-end
-```
-
-**バリデーション:**
-- `name`: 必須、最大255文字
-- `specialty`: 必須、最大255文字（例: "資産運用", "保険相談", "住宅ローン"）
-
-**状態管理:**
-- **状態:** Active（削除機能は本フェーズ対象外）
-- **永続化:** `financial_planners`テーブル
-- **同時実行:** 楽観的ロック不要
-
-#### FinancialPlannersController
-
-**責任と境界**
-- **主要責任:** FPのCRUD操作を提供するRESTful API
-- **ドメイン境界:** FP管理API
-- **データ所有権:** なし（`FinancialPlanner`モデルに委譲）
-- **トランザクション境界:** 各アクションが独立したトランザクション
-
-**依存関係**
-- **インバウンド:** クライアントアプリケーション（HTTP経由）
-- **アウトバウンド:** `FinancialPlanner`モデル
-- **外部:** なし
-
-**APIコントラクト:**
+**ログイン（認証）エンドポイント:**
 | メソッド | エンドポイント | リクエスト | レスポンス | エラー |
 |---------|--------------|-----------|----------|--------|
-| POST | /api/financial_planners | `{ "name": "山田FP", "specialty": "資産運用" }` | `{ "id": 1, "name": "山田FP", "specialty": "資産運用", "created_at": "..." }` | 422 |
-| GET | /api/financial_planners/:id | - | `{ "id": 1, "name": "山田FP", "specialty": "資産運用", ... }` | 404 |
-| PUT | /api/financial_planners/:id | `{ "name": "山田花子FP" }` | `{ "id": 1, "name": "山田花子FP", ... }` | 404, 422 |
-| DELETE | /api/financial_planners/:id | - | `204 No Content` | 404 |
+| POST | /api/login | `{ "user_id": 1 }` | `{ "token": "eyJhbGciOiJ...", "user": { "id": 1, "name": "田中太郎", "role": "customer", ... } }` | 404（ユーザー不存在） |
+
+**FP一覧エンドポイント（ルーティングエイリアス）:**
+| メソッド | エンドポイント | コントローラー#アクション | リクエスト | レスポンス | エラー |
+|---------|--------------|------------------------|-----------|----------|--------|
+| GET | /api/financial_planners | UsersController#index | - | `[{ "id": 2, "name": "山田FP", "role": "financial_planner", ... }, ...]` | 401（未認証） |
+
+**注記:** `/api/financial_planners` は `UsersController#index` にルーティングされ、常にFP roleのユーザー（`User.financial_planners`スコープ）のみを返す。**認証必須**（`authenticate_request!`で保護）。
 
 ### 予約枠管理ドメイン
 
@@ -807,7 +854,7 @@ end
 
 **依存関係**
 - **インバウンド:** `TimeSlotsController`, `ReservationsController`
-- **アウトバウンド:** `FinancialPlanner`（belongs_to関連）、`Reservation`（has_one関連）
+- **アウトバウンド:** `User`（belongs_to関連、FPユーザーのみ）、`Reservation`（has_one関連）
 - **外部:** なし
 
 **契約定義**
@@ -816,13 +863,15 @@ end
 ```ruby
 # app/models/time_slot.rb
 class TimeSlot < ApplicationRecord
-  belongs_to :financial_planner
+  # エイリアスで意味的な明確さを向上（実際のカラムは user_id）
+  belongs_to :financial_planner, class_name: 'User', foreign_key: 'user_id'
   has_one :reservation, dependent: :destroy
 
-  validates :start_time, presence: true
-  validates :reserved, inclusion: { in: [true, false] }
-  validates :start_time, uniqueness: { scope: :financial_planner_id, message: "already exists for this financial planner" }
+  validates :start_time, presence: { message: "を入力してください" }
+  validates :reserved, inclusion: { in: [true, false], message: "はtrueまたはfalseである必要があります" }
+  validates :start_time, uniqueness: { scope: :user_id, message: "は既にこのファイナンシャルプランナーに登録されています" }
   validates_with TimeSlotValidator
+  validate :financial_planner_must_be_fp
 
   # 終了時刻を計算（開始時刻 + 30分）
   def end_time
@@ -833,14 +882,23 @@ class TimeSlot < ApplicationRecord
   scope :available, -> { where(reserved: false) }
 
   # 特定のFPの枠を取得
-  scope :for_fp, ->(fp_id) { where(financial_planner_id: fp_id) }
+  scope :for_financial_planner, ->(user_id) { where(user_id: user_id) }
+
+  private
+
+  def financial_planner_must_be_fp
+    unless financial_planner&.financial_planner?
+      errors.add(:financial_planner, "はファイナンシャルプランナーである必要があります")
+    end
+  end
 end
 ```
 
 **バリデーション:**
-- `start_time`: 必須、FPごとに一意
-- `reserved`: boolean（デフォルト`false`）
-- カスタムバリデーション: `TimeSlotValidator`による営業時間ルール検証
+- `start_time`: 必須（「を入力してください」）、FPユーザーごとに一意（「は既にこのファイナンシャルプランナーに登録されています」）
+- `reserved`: boolean（デフォルト`false`、「はtrueまたはfalseである必要があります」）
+- `financial_planner`: FP role（`role: financial_planner`）を持つユーザーであることが必須（「はファイナンシャルプランナーである必要があります」）
+- カスタムバリデーション: `TimeSlotValidator`による営業時間ルール検証（日本語エラーメッセージ）
 
 **状態管理:**
 - **状態:** Available（`reserved: false`）、Reserved（`reserved: true`）
@@ -865,7 +923,7 @@ end
 
 **バリデーションロジック（簡素化版）:**
 ```ruby
-# app/validators/time_slot_validator.rb
+# app/models/validators/time_slot_validator.rb
 class TimeSlotValidator < ActiveModel::Validator
   def validate(record)
     return if record.start_time.blank?
@@ -898,18 +956,20 @@ end
 
 **依存関係**
 - **インバウンド:** クライアントアプリケーション（HTTP経由）
-- **アウトバウンド:** `TimeSlot`モデル、`FinancialPlanner`モデル
+- **アウトバウンド:** `TimeSlot`モデル、`User`モデル
 - **外部:** なし
 
 **APIコントラクト:**
 | メソッド | エンドポイント | リクエスト | レスポンス | エラー |
 |---------|--------------|-----------|----------|--------|
-| POST | /api/time_slots | `{ "financial_planner_id": 1, "start_time": "2025-11-10T10:00:00+09:00" }` | `{ "id": 1, "financial_planner_id": 1, "start_time": "...", "reserved": false }` | 422（営業時間外・重複） |
-| GET | /api/time_slots | クエリパラメータ: `financial_planner_id`, `reserved` | `[{ "id": 1, ... }, { "id": 2, ... }]` | - |
-| GET | /api/time_slots/:id | - | `{ "id": 1, "financial_planner_id": 1, ... }` | 404 |
-| DELETE | /api/time_slots/:id | - | `204 No Content` | 404, 409（予約済み） |
+| POST | /api/time_slots | `{ "user_id": 1, "start_time": "2025-11-10T10:00:00+09:00" }` | `{ "id": 1, "user_id": 1, "start_time": "...", "reserved": false }` | 403（FP権限なし）、422（営業時間外・間隔不正）、409（重複） |
+| GET | /api/time_slots | クエリパラメータ: `user_id`, `reserved` | `[{ "id": 1, "user_id": 1, "user": { "name": "山田FP" }, ... }]` | - |
+| GET | /api/time_slots/:id | - | `{ "id": 1, "user_id": 1, "user": { "name": "山田FP", ... }, ... }` | 404 |
+| DELETE | /api/time_slots/:id | - | `204 No Content` | 403（FP権限なし）、404、409（予約済み） |
 
 **ビジネスルール:**
+- `create`/`destroy`アクション: `authorize_financial_planner!`で認可チェック（FP権限が必要）
+- `create`アクション: `current_user`が作成する予約枠の所有者となる（リクエストの`user_id`は無視し、`current_user.id`を使用）
 - `destroy`アクション: `time_slot.reservation`が存在する場合、HTTP 409で削除を拒否
 
 ### 予約管理ドメイン
@@ -917,72 +977,74 @@ end
 #### Reservation（モデル - 集約ルート）
 
 **責任と境界**
-- **主要責任:** ユーザーとFPの予約データの管理、`TimeSlot.reserved`状態の整合性保証（集約ルート）
+- **主要責任:** ユーザーとFPの予約データの管理、`TimeSlot.reserved`状態の整合性保証（明示的メソッドで実現）
 - **ドメイン境界:** 予約管理サブドメイン
 - **データ所有権:** 予約情報（`user_id`, `time_slot_id`の関連付け）、関連する`TimeSlot`の`reserved`状態
-- **トランザクション境界:** 予約作成・削除時は`TimeSlot#reserved`更新を含む単一トランザクション
+- **トランザクション境界:** 予約作成・削除時は`TimeSlot#reserved`更新を含む単一トランザクション（明示的メソッド内で管理）
 
 **依存関係**
 - **インバウンド:** `UseCases::ApplicationServices::Reservations::CreateReservation`
-- **アウトバウンド:** `User`（belongs_to関連）、`TimeSlot`（belongs_to関連）、`FinancialPlanner`（through time_slot）
+- **アウトバウンド:** `User`（belongs_to関連：予約者）、`TimeSlot`（belongs_to関連）、FPユーザー（through time_slot）
 - **外部:** なし
 
 **契約定義**
 
-**データモデル契約（集約ルート）:**
+**データモデル契約（中間アプローチ - コールバックなし）:**
 ```ruby
 # app/models/reservation.rb
 class Reservation < ApplicationRecord
-  belongs_to :user
+  belongs_to :user                     # 予約者（顧客）
   belongs_to :time_slot
-  has_one :financial_planner, through: :time_slot
+  has_one :financial_planner, through: :time_slot, source: :user  # FPユーザー
 
-  validates :user_id, presence: true
-  validates :time_slot_id, presence: true, uniqueness: true
+  validates :user_id, presence: { message: "を入力してください" }
+  validates :time_slot_id, presence: { message: "を入力してください" }, uniqueness: { message: "は既に予約されています" }
 
-  # 集約ルートとしての責任: TimeSlotの状態管理
-  after_create :mark_time_slot_as_reserved
-  after_destroy :mark_time_slot_as_available
-
-  # 集約ルートとしてのファクトリーメソッド
+  # 明示的なファクトリーメソッド（予約作成 + 枠のreserved更新）
   # @param user [User] 予約するユーザー
-  # @param time_slot [TimeSlot] 予約枠
+  # @param time_slot_id [Integer] 予約枠ID
   # @return [Reservation] 作成された予約
   # @raise [TimeSlotAlreadyReservedError] 既に予約済みの枠
-  def self.create_with_time_slot!(user:, time_slot:)
-    raise TimeSlotAlreadyReservedError if time_slot.reserved?
+  def self.create_with_time_slot!(user:, time_slot_id:)
+    transaction do
+      # 悲観的ロックで排他制御
+      locked_slot = TimeSlot.lock.find(time_slot_id)
+      raise TimeSlotAlreadyReservedError if locked_slot.reserved?
 
-    create!(user: user, time_slot: time_slot)
+      # 予約作成とreserved更新（明示的）
+      reservation = create!(user: user, time_slot: locked_slot)
+      locked_slot.update!(reserved: true)
+      reservation
+    end
+  end
+
+  # 明示的な削除メソッド（予約削除 + 枠の解放）
+  # @return [void]
+  def destroy_and_release_slot!
+    transaction do
+      time_slot.update!(reserved: false)
+      destroy!
+    end
   end
 
   class TimeSlotAlreadyReservedError < StandardError; end
-
-  private
-
-  # 不変条件を維持: reserved = true ⇔ reservationが存在
-  def mark_time_slot_as_reserved
-    time_slot.update_column(:reserved, true)
-  end
-
-  def mark_time_slot_as_available
-    time_slot.update_column(:reserved, false)
-  end
 end
 ```
 
 **バリデーション:**
-- `user_id`: 必須、外部キー制約
-- `time_slot_id`: 必須、一意（1つの枠に1つの予約のみ）
+- `user_id`: 必須（「を入力してください」）、外部キー制約
+- `time_slot_id`: 必須（「を入力してください」）、一意（「は既に予約されています」、1つの枠に1つの予約のみ）
 
 **状態管理:**
 - **状態:** Confirmed（本フェーズではキャンセル機能なし）
 - **永続化:** `reservations`テーブル
 - **同時実行:** `time_slot_id`のユニーク制約とトランザクションで競合を防止
 
-**集約ルートとしての責任:**
-- **不変条件の保証:** `TimeSlot.reserved = true` ⇔ 対応する`Reservation`が存在
-- **ライフサイクル管理:** `after_create`/`after_destroy`で`TimeSlot.reserved`を自動更新
-- **ファクトリーメソッド:** `create_with_time_slot!`で予約作成とバリデーションを集約
+**集約ルートとしての責任（中間アプローチ）:**
+- **不変条件の保証:** `TimeSlot.reserved = true` ⇔ 対応する`Reservation`が存在（明示的メソッドで保証）
+- **明示的メソッド:** `create_with_time_slot!`で予約作成 + `reserved`更新を単一トランザクションで実行
+- **明示的削除:** `destroy_and_release_slot!`で予約削除 + 枠解放を単一トランザクションで実行
+- **コールバック回避:** `after_create`/`after_destroy`を使用せず、明示的メソッドで整合性を保証（コールバック地獄を回避）
 
 **統合戦略:**
 - **変更アプローチ:** 新規テーブル・モデル追加（既存コード変更なし）
@@ -1005,9 +1067,13 @@ end
 **APIコントラクト:**
 | メソッド | エンドポイント | リクエスト | レスポンス | エラー |
 |---------|--------------|-----------|----------|--------|
-| POST | /api/reservations | `{ "user_id": 1, "time_slot_id": 5 }` | `{ "id": 1, "user_id": 1, "time_slot_id": 5, "created_at": "..." }` | 404（枠不存在）, 409（予約済み）, 422 |
-| GET | /api/reservations | クエリパラメータ: `user_id`, `financial_planner_id` | `[{ "id": 1, "user": {...}, "time_slot": {...}, "financial_planner": {...} }]` | - |
+| POST | /api/reservations | `{ "time_slot_id": 5 }` | `{ "id": 1, "user_id": 1, "time_slot_id": 5, "created_at": "..." }` | 404（枠不存在）, 409（予約済み）, 422 |
+| GET | /api/reservations | クエリパラメータ: `user_id`（顧客ID）または `financial_planner_id`（FPユーザーID） | `[{ "id": 1, "user": {...}, "time_slot": {...}, "financial_planner": {...} }]` | - |
 | GET | /api/reservations/:id | - | `{ "id": 1, "user": {...}, "time_slot": {...}, "financial_planner": {...} }` | 404 |
+
+**注記:**
+- POSTリクエストの`user_id`は不要（`current_user`が予約者となる）
+- GET（一覧）の`financial_planner_id`は、FP role を持つ`user_id`を指定
 
 **アプリケーションサービス連携（create action）:**
 ```ruby
@@ -1018,9 +1084,9 @@ def create
 
   render json: reservation, status: :created
 rescue UseCases::ApplicationServices::Reservations::CreateReservation::TimeSlotNotFoundError
-  render json: { error: 'TimeSlot not found' }, status: :not_found
+  render json: { error: '予約枠が見つかりません' }, status: :not_found
 rescue UseCases::ApplicationServices::Reservations::CreateReservation::TimeSlotNotAvailableError
-  render json: { error: 'TimeSlot already reserved' }, status: :conflict
+  render json: { error: '指定された予約枠は既に予約されています' }, status: :conflict
 rescue ActiveRecord::RecordInvalid => e
   render json: { errors: e.record.errors }, status: :unprocessable_entity
 end
@@ -1028,39 +1094,32 @@ end
 
 **責任の分離:**
 - **HTTPレスポンス処理:** コントローラーの責任
-- **トランザクション管理:** アプリケーションサービスの責任
-- **ビジネスルール:** ドメインモデル（`Reservation`集約ルート）の責任
+- **トランザクション管理:** ドメインモデルの明示的メソッド（`create_with_time_slot!`, `destroy_and_release_slot!`）
+- **ビジネスルール:** ドメインモデル（`Reservation`）の責任
 
 ## データモデル
 
 ### 物理データモデル
 
-本システムは以下の4つのテーブルで構成される。スキーマは`db/Schemafile`（Ridgepole）で管理する。
+本システムは以下の3つのテーブルで構成される。スキーマは`db/Schemafile`（Ridgepole）で管理する。
 
 ```mermaid
 erDiagram
-    users ||--o{ reservations : "has_many"
-    financial_planners ||--o{ time_slots : "has_many"
+    users ||--o{ reservations : "has_many (customer)"
+    users ||--o{ time_slots : "has_many (financial_planner)"
     time_slots ||--o| reservations : "has_one"
 
     users {
         bigint id PK
         string name
-        datetime created_at
-        datetime updated_at
-    }
-
-    financial_planners {
-        bigint id PK
-        string name
-        string specialty
+        integer role "0:customer, 1:financial_planner"
         datetime created_at
         datetime updated_at
     }
 
     time_slots {
         bigint id PK
-        bigint financial_planner_id FK
+        bigint user_id FK "FPユーザーのID"
         datetime start_time
         boolean reserved
         datetime created_at
@@ -1069,7 +1128,7 @@ erDiagram
 
     reservations {
         bigint id PK
-        bigint user_id FK
+        bigint user_id FK "顧客ユーザーのID"
         bigint time_slot_id FK
         datetime created_at
         datetime updated_at
@@ -1078,58 +1137,42 @@ erDiagram
 
 #### usersテーブル
 
-**目的:** 一般ユーザーの情報を保存
+**目的:** 顧客・ファイナンシャルプランナー両方のユーザー情報を保存（roleで区分）
 
 | カラム名 | 型 | 制約 | 説明 |
 |---------|---|------|------|
 | id | bigint | PK, AUTO_INCREMENT | ユーザーID |
 | name | string(255) | NOT NULL | ユーザー名 |
+| role | integer | NOT NULL, DEFAULT 0 | 役割（0: customer, 1: financial_planner） |
 | created_at | datetime | NOT NULL | 作成日時 |
 | updated_at | datetime | NOT NULL | 更新日時 |
 
 **インデックス:**
 - PRIMARY KEY (`id`)
+- INDEX (`role`) - roleによるフィルタリング用
 
 **Ridgepole定義:**
 ```ruby
 create_table "users", force: :cascade do |t|
   t.string "name", null: false, limit: 255
+  t.integer "role", null: false, default: 0
   t.timestamps
+
+  t.index ["role"], name: "index_users_on_role"
 end
 ```
 
-#### financial_plannersテーブル
-
-**目的:** ファイナンシャルプランナーの情報を保存
-
-| カラム名 | 型 | 制約 | 説明 |
-|---------|---|------|------|
-| id | bigint | PK, AUTO_INCREMENT | FP ID |
-| name | string(255) | NOT NULL | FP名 |
-| specialty | string(255) | NOT NULL | 専門分野（例: "資産運用", "保険相談"） |
-| created_at | datetime | NOT NULL | 作成日時 |
-| updated_at | datetime | NOT NULL | 更新日時 |
-
-**インデックス:**
-- PRIMARY KEY (`id`)
-
-**Ridgepole定義:**
-```ruby
-create_table "financial_planners", force: :cascade do |t|
-  t.string "name", null: false, limit: 255
-  t.string "specialty", null: false, limit: 255
-  t.timestamps
-end
-```
+**制約:**
+- `role`: 0（customer）または 1（financial_planner）
 
 #### time_slotsテーブル
 
-**目的:** FPの予約可能な時間枠を保存
+**目的:** FPの予約可能な時間枠を保存（user_id はFPユーザーのIDを参照）
 
 | カラム名 | 型 | 制約 | 説明 |
 |---------|---|------|------|
 | id | bigint | PK, AUTO_INCREMENT | 時間枠ID |
-| financial_planner_id | bigint | FK, NOT NULL | FP ID（外部キー） |
+| user_id | bigint | FK, NOT NULL | FPユーザーID（外部キー、users.id、role=financial_plannerのみ） |
 | start_time | datetime | NOT NULL | 開始時刻 |
 | reserved | boolean | NOT NULL, DEFAULT false | 予約済みフラグ |
 | created_at | datetime | NOT NULL | 作成日時 |
@@ -1137,26 +1180,28 @@ end
 
 **インデックス:**
 - PRIMARY KEY (`id`)
-- UNIQUE INDEX (`financial_planner_id`, `start_time`) - 重複予約枠防止
+- UNIQUE INDEX (`user_id`, `start_time`) - 重複予約枠防止
 - INDEX (`reserved`) - 利用可能枠検索用
 
 **外部キー制約:**
-- `financial_planner_id` → `financial_planners.id` (ON DELETE CASCADE)
+- `user_id` → `users.id` (ON DELETE CASCADE)
 
 **Ridgepole定義:**
 ```ruby
 create_table "time_slots", force: :cascade do |t|
-  t.bigint "financial_planner_id", null: false
+  t.bigint "user_id", null: false
   t.datetime "start_time", null: false
   t.boolean "reserved", default: false, null: false
   t.timestamps
 
-  t.index ["financial_planner_id", "start_time"], unique: true, name: "index_time_slots_on_fp_and_start_time"
+  t.index ["user_id", "start_time"], unique: true, name: "index_time_slots_on_user_and_start_time"
   t.index ["reserved"], name: "index_time_slots_on_reserved"
 end
 
-add_foreign_key "time_slots", "financial_planners", on_delete: :cascade
+add_foreign_key "time_slots", "users", on_delete: :cascade
 ```
+
+**注記:** `user_id`はFP role（role=1）を持つユーザーのIDを参照する。
 
 #### reservationsテーブル
 
@@ -1197,15 +1242,16 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 ### ビジネスルールと不変条件
 
 **集約とトランザクション境界:**
-- **Userアグリゲート:** User + Reservations（予約削除時はユーザー削除と連動）
-- **FinancialPlannerアグリゲート:** FinancialPlanner + TimeSlots + Reservations（FP削除時はすべて連動削除）
-- **Reservationトランザクション:** Reservation作成 + TimeSlot.reserved更新（ACID保証）
+- **Userアグリゲート（顧客）:** User（role=customer） + Reservations（予約削除時はユーザー削除と連動）
+- **Userアグリゲート（FP）:** User（role=financial_planner） + TimeSlots + 関連Reservations（FP削除時はすべて連動削除）
+- **Reservationトランザクション:** Reservation作成 + TimeSlot.reserved更新（ACID保証、悲観的ロックで同時実行制御）
 
 **不変条件:**
 1. `time_slots.reserved = true` ⇔ 対応する`reservation`レコードが存在
 2. 1つの`time_slot`に対して最大1つの`reservation`のみ存在可能
 3. `time_slots.start_time`は営業時間ルールに準拠（バリデーションで強制）
-4. 同一FP・同一時刻の`time_slot`は1つのみ存在可能（ユニーク制約で強制）
+4. 同一FPユーザー・同一時刻の`time_slot`は1つのみ存在可能（ユニーク制約で強制）
+5. `time_slots.user_id`はFP role（role=1）を持つユーザーのみ参照可能（アプリケーション層でバリデーション）
 
 ## エラーハンドリング
 
@@ -1228,7 +1274,7 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 - **応答例:**
 ```json
 {
-  "error": "Invalid JSON format"
+  "error": "JSONフォーマットが不正です"
 }
 ```
 - **クライアント対応:** リクエスト形式を修正して再送信
@@ -1238,7 +1284,7 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 - **応答例:**
 ```json
 {
-  "error": "Unauthorized"
+  "error": "認証が必要です"
 }
 ```
 - **クライアント対応:** ログインエンドポイント（`POST /api/login`）でセッション確立後に再試行
@@ -1248,29 +1294,35 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 - **応答例:**
 ```json
 {
-  "error": "Resource not found"
+  "error": "リソースが見つかりません"
 }
 ```
 - **クライアント対応:** 正しいリソースIDを使用、またはリソース一覧から選択
 
 **409 Conflict:**
-- **発生条件:** 既に予約済みの枠を予約しようとした、または予約済みの枠を削除しようとした
-- **応答例:**
+- **発生条件:** リソースの現在の状態と競合（既に予約済みの枠を予約、予約済みの枠を削除、重複予約枠作成）
+- **応答例（予約競合）:**
 ```json
 {
-  "error": "TimeSlot already reserved"
+  "error": "指定された予約枠は既に予約されています"
+}
+```
+- **応答例（重複予約枠）:**
+```json
+{
+  "error": "指定された時刻の予約枠は既にこのファイナンシャルプランナーに登録されています"
 }
 ```
 - **クライアント対応:** 別の利用可能な枠を選択、または現在の状態を再取得
 
 **422 Unprocessable Entity:**
-- **発生条件:** バリデーションエラー（営業時間外、必須フィールド欠如、重複など）
+- **発生条件:** バリデーションエラー（営業時間外、30分間隔不正、必須フィールド欠如など）
 - **応答例:**
 ```json
 {
   "errors": {
-    "start_time": ["cannot be on Sunday", "must be at 00 or 30 minutes"],
-    "name": ["can't be blank"]
+    "start_time": ["日曜日は営業していません", "00分または30分である必要があります"],
+    "name": ["を入力してください"]
   }
 }
 ```
@@ -1283,7 +1335,7 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 - **応答例:**
 ```json
 {
-  "error": "Internal server error"
+  "error": "サーバー内部エラーが発生しました"
 }
 ```
 - **ログ記録:** 完全なスタックトレースとリクエスト詳細をRailsログに記録
@@ -1294,7 +1346,7 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 - **応答例:**
 ```json
 {
-  "error": "Service temporarily unavailable"
+  "error": "サービスが一時的に利用できません"
 }
 ```
 - **クライアント対応:** 指数バックオフで再試行
@@ -1307,16 +1359,16 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 ```json
 {
   "errors": {
-    "start_time": ["must be between 10:00 and 17:30 on weekdays"]
+    "start_time": ["平日は10:00から17:30の間である必要があります"]
   }
 }
 ```
 
-**応答例（重複予約枠）:**
+**応答例（30分間隔不正）:**
 ```json
 {
   "errors": {
-    "start_time": ["already exists for this financial planner"]
+    "start_time": ["00分または30分である必要があります"]
   }
 }
 ```
@@ -1326,7 +1378,6 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 **エラートラッキング:**
 - すべての5xxエラーはRailsログ（`log/production.log`）に記録
 - 4xxエラーは簡潔にログ記録（デバッグ時のみ詳細）
-- 将来的にSentry/Rollbar等の外部エラートラッキングサービスと統合可能
 
 **ヘルスモニタリング:**
 - `/up`エンドポイント（既存）でアプリケーション正常性を確認
@@ -1355,9 +1406,9 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
    - バリデーション: `name`が必須であることを検証（Shoulda Matchers使用）
    - アソシエーション: `has_many :reservations`を検証（Shoulda Matchers使用）
 
-2. **FinancialPlanner（spec/models/financial_planner_spec.rb）:**
-   - バリデーション: `name`, `specialty`が必須であることを検証
-   - アソシエーション: `has_many :time_slots`, `has_many :reservations, through: :time_slots`を検証
+2. **User（FP role）（spec/models/user_spec.rb）:**
+   - バリデーション: `name`, `role`が必須であることを検証
+   - アソシエーション: `has_many :time_slots`, `has_many :reservations`を検証
 
 3. **TimeSlot（spec/models/time_slot_spec.rb）:**
    - バリデーション: `start_time`が必須、FPごとに一意であることを検証
@@ -1374,7 +1425,7 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
    - カスタムバリデーション: 既に予約済みの枠に予約できないことを検証
    - アソシエーション: `belongs_to :user`, `belongs_to :time_slot`を検証
 
-5. **TimeSlotValidator（spec/validators/time_slot_validator_spec.rb）:**
+5. **TimeSlotValidator（spec/models/validators/time_slot_validator_spec.rb）:**
    - 各営業時間ルールを独立してテスト
    - 境界値テスト（9:30, 10:00, 17:30, 18:00など）
 
@@ -1387,22 +1438,25 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 1. **UsersController（spec/requests/api/users_spec.rb）:**
    - `POST /api/users`: 有効なパラメータで201が返ること
    - `POST /api/users`: 無効なパラメータで422が返ること
-   - `GET /api/users/:id`: 存在するユーザーで200が返ること
+   - `GET /api/users/:id`: 認証済みで存在するユーザーで200が返ること
+   - `GET /api/users/:id`: 未認証で401が返ること
    - `GET /api/users/:id`: 存在しないIDで404が返ること
+   - `GET /api/financial_planners`: 認証済みでFP roleのユーザーのみが返ること
+   - `GET /api/financial_planners`: customer roleのユーザーが含まれないこと
+   - `GET /api/financial_planners`: 未認証で401が返ること
 
-2. **FinancialPlannersController（spec/requests/api/financial_planners_spec.rb）:**
-   - UsersControllerと同様のCRUDテスト
-
-3. **TimeSlotsController（spec/requests/api/time_slots_spec.rb）:**
+2. **TimeSlotsController（spec/requests/api/time_slots_spec.rb）:**
    - `POST /api/time_slots`: FP認証済みで有効な時刻の枠が作成できること（201）
    - `POST /api/time_slots`: 未認証で401が返ること
    - `POST /api/time_slots`: 日曜日の枠で422が返ること
-   - `POST /api/time_slots`: 既存の枠と重複する時刻で422が返ること
+   - `POST /api/time_slots`: 営業時間外の枠で422が返ること
+   - `POST /api/time_slots`: 30分間隔でない枠で422が返ること
+   - `POST /api/time_slots`: 既存の枠と重複する時刻で409が返ること
    - `GET /api/time_slots`: クエリパラメータ（`financial_planner_id`, `reserved`）でフィルタリングできること
    - `DELETE /api/time_slots/:id`: 予約済みの枠で409が返ること
    - `DELETE /api/time_slots/:id`: 未予約の枠で204が返ること
 
-4. **ReservationsController（spec/requests/api/reservations_spec.rb）:**
+3. **ReservationsController（spec/requests/api/reservations_spec.rb）:**
    - `POST /api/reservations`: ユーザー認証済みで利用可能な枠を予約できること（201）
    - `POST /api/reservations`: 未認証で401が返ること
    - `POST /api/reservations`: 既に予約済みの枠で409が返ること
@@ -1411,10 +1465,10 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
    - `GET /api/reservations`: `user_id`パラメータでユーザーの予約一覧が取得できること
    - `GET /api/reservations`: `financial_planner_id`パラメータでFPの予約一覧が取得できること
 
-5. **ApplicationController（spec/requests/api/authentication_spec.rb）:**
-   - `POST /api/login`: 有効なユーザーIDでログインできること（セッションにIDが保存されること）
+4. **ApplicationController（spec/requests/api/authentication_spec.rb）:**
+   - `POST /api/login`: 有効なユーザーIDでログインできること（JWTトークンが返ること）
    - `POST /api/login`: 有効なFP IDでログインできること
-   - `DELETE /api/logout`: ログアウト後、セッションがクリアされること
+   - `DELETE /api/logout`: ログアウト後、トークンが無効化されること
    - 保護エンドポイント: 未認証で401が返ること
 
 ### 統合テスト（spec/requests/）
@@ -1443,14 +1497,6 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 FactoryBot.define do
   factory :user do
     name { Faker::Name.name }
-  end
-end
-
-# spec/factories/financial_planners.rb
-FactoryBot.define do
-  factory :financial_planner do
-    name { "#{Faker::Name.name} FP" }
-    specialty { ["資産運用", "保険相談", "住宅ローン"].sample }
   end
 end
 
