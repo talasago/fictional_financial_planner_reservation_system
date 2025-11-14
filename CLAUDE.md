@@ -44,7 +44,7 @@ bin/rails db:ridgepole:apply            # スキーマ変更の適用
 - **モジュール名**: `Workspace`（`config/application.rb`で定義）
 - **APIパターン**: `/api`名前空間下のRESTfulリソース
 - **レスポンス形式**: JSONのみ
-- **認証**: シンプルなセッションベース認証（Cookieベース、パスワードなし）
+- **認証**: シンプルなセッションベース認証（jwtベース、パスワードなし）
 
 ### Ridgepoleによるデータベーススキーマ管理
 **重要**: このプロジェクトはスキーマ管理にRidgepoleを使用しており、Railsマイグレーションは使用しません。
