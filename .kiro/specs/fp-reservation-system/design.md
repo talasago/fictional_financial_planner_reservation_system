@@ -50,7 +50,7 @@
 **新規追加コンポーネント:**
 - 3つのドメインモデル: `User`（roleベース：customer/financial_planner）, `TimeSlot`, `Reservation`
 - 3つのAPIコントローラー: `UsersController`, `TimeSlotsController`, `ReservationsController`
-- 認証機能: JWTトークンベース認証（`ApplicationController`と`JsonWebToken`ライブラリクラス）
+- 認証機能: JWTトークンベース認証（アプリケーション層の横断的関心事 + インフラ層のJWT検証）
 - 認可機能: roleベース認可メソッド（`authorize_financial_planner!`）
 - バリデーション: モデルレイヤーでのビジネスルール実装
 - カスタムバリデーター: 営業時間検証用（`TimeSlotValidator`、`app/models/validators/`配下）
@@ -63,16 +63,26 @@ graph TB
 
     subgraph "Rails API Application"
         Routes[ルーター<br/>/api/*]
-        Auth[JWT認証<br/>ApplicationController]
 
         subgraph "Presentation Layer"
+            AC[ApplicationController<br/>HTTP処理]
             UC[UsersController]
             TSC[TimeSlotsController]
             RC[ReservationsController]
         end
 
-        subgraph "Use Case Layer"
-            AS_CR[CreateReservation<br/>ApplicationService]
+        subgraph "Application Layer"
+            subgraph "Concerns (横断的関心事)"
+                AuthUC[Authenticate<br/>認証ユースケース]
+            end
+
+            subgraph "Application Services"
+                AS_CR[CreateReservation<br/>ApplicationService]
+            end
+        end
+
+        subgraph "Infrastructure Layer"
+            JwtDec[JwtDecoder<br/>JWT検証]
         end
 
         subgraph "Domain Layer"
@@ -95,10 +105,14 @@ graph TB
     DB[(MySQL<br/>Ridgepole管理)]
 
     Client --> Routes
-    Routes --> Auth
-    Auth --> UC
-    Auth --> TSC
-    Auth --> RC
+    Routes --> AC
+    AC --> AuthUC
+    AuthUC --> JwtDec
+    AuthUC --> U
+
+    AC --> UC
+    AC --> TSC
+    AC --> RC
 
     RC --> AS_CR
     AS_CR --> R
@@ -331,10 +345,17 @@ graph TB
 app/
 ├── controllers/                    # プレゼンテーション層（HTTP）
 │   └── api/
-├── use_cases/                      # ユースケース層
-│   └── application_services/       # アプリケーションサービス
-│       └── reservations/
-│           └── create_reservation.rb
+│       ├── users_controller.rb
+│       ├── sessions_controller.rb
+│       ├── time_slots_controller.rb
+│       └── reservations_controller.rb
+├── use_cases/                      # アプリケーション層
+│   ├── concerns/                   # 横断的関心事
+│   │   └── authenticate.rb 
+│   └── application_services/       # ビジネスユースケース
+│       └── create_reservation.rb
+├── infrastructure/                 # インフラ層
+│   └── jwt_decoder.rb              # JWT検証（ドメイン非依存）
 ├── domain/                         # ドメイン層
 │   └── value_objects/
 │       └── business_hours.rb
@@ -342,7 +363,6 @@ app/
     ├── reservation.rb              # 集約ルート
     ├── time_slot.rb
     ├── user.rb
-    ├── financial_planner.rb
     └── validators/                 # バリデーション
         └── time_slot_validator.rb
 ```
@@ -351,9 +371,10 @@ app/
 
 | 層 | 責任 | 例 |
 |----|------|-----|
-| **プレゼンテーション層** | HTTPリクエスト/レスポンス処理、認証、JSON変換 | `Api::ReservationsController` |
-| **ユースケース層** | ユースケースの調整、トランザクション管理、例外変換 | `UseCases::ApplicationServices::Reservations::CreateReservation` |
-| **ドメイン層** | ビジネスルール、不変条件の保証、ドメイン知識のカプセル化 | `Reservation`（集約ルート）、`Domain::ValueObjects::BusinessHours` |
+| **プレゼンテーション層** | HTTPリクエスト/レスポンス処理、JSON変換、HTTPヘッダー抽出 | `Api::ReservationsController`、`ApplicationController` |
+| **アプリケーション層** | ユースケースの調整、横断的関心事、トランザクション管理、例外変換 | `UseCases::ApplicationServices::Reservations::CreateReservation`<br>`UseCases::Concerns::Authenticate` |
+| **ドメイン層** | ビジネスルール、不変条件の保証、ドメイン知識のカプセル化、role判定 | `Reservation`（集約ルート）、`Domain::ValueObjects::BusinessHours`<br>`User#financial_planner?` |
+| **インフラ層** | 技術的実装詳細、外部ライブラリ、ドメイン非依存の技術サービス | `Infrastructure::JwtDecoder` |
 
 **ActiveRecordの扱い:**
 
@@ -473,8 +494,8 @@ flowchart TD
 |------|---------|--------------|----------------|--------|
 | 1.1 | ユーザー登録 | `User`, `UsersController` | `POST /api/users` | - |
 | 1.2 | FP登録 | `User`, `UsersController` | `POST /api/users` | - |
-| 1.3 | ログイン | `ApplicationController#login` | `POST /api/login` | - |
-| 1.4 | ログアウト | `ApplicationController#logout` | `DELETE /api/logout` | - |
+| 1.3 | ログイン | `SessionsController#create` | `POST /api/login` | - |
+| 1.4 | ログアウト | `SessionsController#destroy` | `DELETE /api/logout` | - |
 | 1.5 | 未認証アクセス拒否 | `ApplicationController#authenticate_request!` | すべての保護エンドポイント | - |
 | 1.6 | プロフィール閲覧 | `UsersController#show` | `GET /api/users/:id` | - |
 | - | FP一覧取得 | `UsersController#index` | `GET /api/financial_planners` | - |
@@ -607,7 +628,7 @@ end
 
 **アプリケーションサービスインターフェース:**
 ```ruby
-# app/use_cases/application_services/reservations/create_reservation.rb
+# app/use_cases/application_services/create_reservation.rb
 module UseCases
   module ApplicationServices
     module Reservations
@@ -653,24 +674,146 @@ end
 - `ActiveRecord::RecordNotFound` → `TimeSlotNotFoundError`（ドメイン例外）
 - `Reservation::TimeSlotAlreadyReservedError` → `TimeSlotNotAvailableError`（ドメイン例外）
 
-### 認証・認可管理
+### アプリケーション層コンポーネント（横断的関心事）
 
-#### ApplicationController（拡張）
+#### UseCases::Concerns::Authenticate
 
 **責任と境界**
-- **主要責任:** すべてのAPIコントローラーの基底クラスとして、JWT認証・roleベース認可機能を提供
-- **ドメイン境界:** 横断的関心事（認証・認可）
-- **データ所有権:** なし（JWTトークンからユーザー情報を抽出）
-- **トランザクション境界:** なし（認証処理のみ）
+- **主要責任:** JWTトークンから現在のユーザーを特定し、認証済みユーザーを返す
+- **ドメイン境界:** アプリケーション層の横断的関心事
+- **データ所有権:** なし（JWT検証をインフラ層に委譲、user_idからUserエンティティ取得）
+- **トランザクション境界:** なし（読み取りのみ）
+
+**依存関係**
+- **インバウンド:** `ApplicationController`
+- **アウトバウンド:** `Infrastructure::JwtDecoder`（JWT検証）、`User`モデル（ドメイン層）
+- **外部:** なし
+
+**契約定義**
+
+**認証ユースケースインターフェース:**
+```ruby
+# app/use_cases/concerns/authenticate.rb
+module UseCases
+  module Concerns
+    class Authenticate
+      class AuthenticationError < StandardError; end
+
+      def initialize(token)
+        @token = token
+      end
+
+      # @return [User] 認証されたユーザー
+      # @raise [AuthenticationError] 認証失敗時
+      def call
+        payload = Infrastructure::JwtDecoder.decode(@token)
+
+        user = User.find_by(id: payload[:user_id])
+        raise AuthenticationError, "ユーザーが見つかりません" unless user
+
+        user
+      rescue Infrastructure::JwtDecoder::DecodeError => e
+        raise AuthenticationError, "認証が必要です: #{e.message}"
+      end
+    end
+  end
+end
+```
+
+**事前条件:**
+- `token`が文字列（JWTトークン）
+
+**事後条件:**
+- 成功時、認証済みの`User`オブジェクトが返される
+- 失敗時、`AuthenticationError`が発生
+
+**依存性逆転:**
+- ドメイン層（`User`）に依存するが、インフラ層のJWT検証詳細は`JwtDecoder`にカプセル化
+- アプリケーション層の責務：トークン検証をインフラ層に委譲し、user_idからUserエンティティを取得
+
+### インフラ層コンポーネント
+
+#### Infrastructure::JwtDecoder
+
+**責任と境界**
+- **主要責任:** JWTトークンの署名検証、期限チェック、ペイロード抽出
+- **ドメイン境界:** インフラ層（技術的実装詳細）
+- **データ所有権:** なし（ステートレス）
+- **トランザクション境界:** なし（純粋関数）
+
+**依存関係**
+- **インバウンド:** `UseCases::Concerns::AuthenticateUser`
+- **アウトバウンド:** `jwt` gem（外部ライブラリ）
+- **外部:** なし（ドメインモデル非依存）
+
+**契約定義**
+
+**JWT検証インターフェース:**
+```ruby
+# app/infrastructure/jwt_decoder.rb
+module Infrastructure
+  class JwtDecoder
+    class DecodeError < StandardError; end
+
+    SECRET_KEY = Rails.application.credentials.secret_key_base.freeze
+
+    # JWTトークンをデコードしてペイロードを取得
+    # @param token [String] JWTトークン
+    # @return [HashWithIndifferentAccess] デコードされたペイロード { user_id: 1, exp: ... }
+    # @raise [DecodeError] トークンが無効または期限切れ
+    def self.decode(token)
+      return nil if token.blank?
+
+      decoded = JWT.decode(token, SECRET_KEY)[0]
+      HashWithIndifferentAccess.new(decoded)
+    rescue JWT::DecodeError, JWT::ExpiredSignature => e
+      raise DecodeError, e.message
+    end
+
+    # ペイロードをエンコードしてJWTトークンを生成
+    # @param payload [Hash] エンコードするデータ（例: { user_id: 1 }）
+    # @param exp [Time] 有効期限（デフォルト: 24時間後）
+    # @return [String] JWTトークン
+    def self.encode(payload, exp = 24.hours.from_now)
+      payload[:exp] = exp.to_i
+      JWT.encode(payload, SECRET_KEY)
+    end
+  end
+end
+```
+
+**事前条件:**
+- `token`が文字列または`nil`
+- `SECRET_KEY`が設定済み
+
+**事後条件:**
+- 成功時、ペイロード（Hash）が返される
+- トークンが`nil`または空の場合、`nil`を返す
+- 検証失敗時、`DecodeError`が発生
+
+**不変条件:**
+- ドメインモデル（`User`）に依存しない
+- 純粋な技術的検証のみを実施
+- ステートレス（トークン有効期限はペイロードに含まれる）
+
+### 認証・認可管理（プレゼンテーション層）
+
+#### ApplicationController
+
+**責任と境界**
+- **主要責任:** すべてのAPIコントローラーの基底クラスとして、認証ユースケース呼び出しとroleベース認可を提供
+- **ドメイン境界:** プレゼンテーション層（HTTP）
+- **データ所有権:** なし（認証ユースケースに委譲）
+- **トランザクション境界:** なし
 
 **依存関係**
 - **インバウンド:** すべてのAPIコントローラー（`UsersController`, `TimeSlotsController`, `ReservationsController`）
-- **アウトバウンド:** `User`モデル、`JsonWebToken`ライブラリクラス
+- **アウトバウンド:** `UseCases::Concerns::Authenticate`、`User`モデル（role判定のみ）
 - **外部:** HTTPヘッダー（`Authorization: Bearer <token>`）
 
 **契約定義**
 
-**サービスインターフェース:**
+**コントローラーインターフェース:**
 ```ruby
 # app/controllers/application_controller.rb
 class ApplicationController < ActionController::API
@@ -678,14 +821,14 @@ class ApplicationController < ActionController::API
 
   private
 
-  # リクエストヘッダーからJWTトークンを検証し、現在のユーザーを設定
+  # HTTPヘッダーからトークンを抽出し、認証ユースケースを呼び出す
   # @return [void]
   def authenticate_request!
-    token = extract_token_from_header
-    decoded = JsonWebToken.decode(token)
-    @current_user = User.find_by(id: decoded[:user_id]) if decoded
-  rescue JsonWebToken::DecodeError
-    render json: { error: '認証が必要です' }, status: :unauthorized
+    token = request.headers['Authorization']&.split(' ')&.last
+    authenticator = UseCases::Concerns::Authenticate.new(token)
+    @current_user = authenticator.call
+  rescue UseCases::Concerns::Authenticate::AuthenticationError => e
+    render json: { error: e.message }, status: :unauthorized
   end
 
   # 現在認証されているユーザーを取得
@@ -699,57 +842,21 @@ class ApplicationController < ActionController::API
   def authorize_financial_planner!
     render json: { error: 'アクセス権限がありません' }, status: :forbidden unless current_user&.financial_planner?
   end
-
-  # Authorizationヘッダーからトークンを抽出
-  # @return [String, nil] JWTトークン、またはnil
-  def extract_token_from_header
-    header = request.headers['Authorization']
-    header.split(' ').last if header.present?
-  end
-end
-```
-
-**JsonWebTokenライブラリクラス:**
-```ruby
-# lib/json_web_token.rb
-class JsonWebToken
-  SECRET_KEY = Rails.application.credentials.secret_key_base
-
-  class DecodeError < StandardError; end
-
-  # ペイロードをエンコードしてJWTトークンを生成
-  # @param payload [Hash] エンコードするデータ（例: { user_id: 1 }）
-  # @param exp [Time] 有効期限（デフォルト: 24時間後）
-  # @return [String] JWTトークン
-  def self.encode(payload, exp = 24.hours.from_now)
-    payload[:exp] = exp.to_i
-    JWT.encode(payload, SECRET_KEY)
-  end
-
-  # JWTトークンをデコードしてペイロードを取得
-  # @param token [String] JWTトークン
-  # @return [HashWithIndifferentAccess] デコードされたペイロード
-  # @raise [DecodeError] トークンが無効または期限切れ
-  def self.decode(token)
-    decoded = JWT.decode(token, SECRET_KEY)[0]
-    HashWithIndifferentAccess.new(decoded)
-  rescue JWT::DecodeError, JWT::ExpiredSignature => e
-    raise DecodeError, e.message
-  end
 end
 ```
 
 **事前条件:**
 - リクエストに`Authorization: Bearer <token>`ヘッダーが含まれる（認証が必要なエンドポイントの場合）
-- トークンが`JsonWebToken.encode`で生成された有効なJWT
 
 **事後条件:**
-- `authenticate_request!`呼び出し後、`current_user`が非nilであることが保証される（有効なトークンの場合）
-- `authorize_financial_planner!`呼び出し後、`current_user.financial_planner?`がtrueであることが保証される
+- `authenticate_request!`呼び出し後、`current_user`が設定される（成功時）または401エラー（失敗時）
+- `authorize_financial_planner!`呼び出し後、`current_user.financial_planner?`がtrueであることが保証される（成功時）
 
-**不変条件:**
-- JWTトークンはステートレス（サーバー側でセッション状態を保持しない）
-- トークン有効期限は24時間（デフォルト）
+**責任の分離:**
+- **HTTPヘッダー抽出:** プレゼンテーション層の責務
+- **認証ロジック:** アプリケーション層（`Authenticate`）に委譲
+- **JWT検証:** インフラ層（`JwtDecoder`）に委譲
+- **role判定:** ドメイン層（`User#financial_planner?`）に委譲
 
 ### ユーザー管理ドメイン
 
@@ -834,6 +941,27 @@ end
 | メソッド | エンドポイント | リクエスト | レスポンス | エラー |
 |---------|--------------|-----------|----------|--------|
 | POST | /api/login | `{ "user_id": 1 }` | `{ "token": "eyJhbGciOiJ...", "user": { "id": 1, "name": "田中太郎", "role": "customer", ... } }` | 404（ユーザー不存在） |
+
+**ログイン実装例:**
+```ruby
+# app/controllers/api/sessions_controller.rb
+module Api
+  class SessionsController < ApplicationController
+    skip_before_action :authenticate_request!, only: [:create]
+
+    def create
+      user = User.find_by(id: params[:user_id])
+
+      if user
+        token = Infrastructure::JwtDecoder.encode(user_id: user.id)
+        render json: { token: token, user: user }, status: :ok
+      else
+        render json: { error: 'ユーザーが見つかりません' }, status: :not_found
+      end
+    end
+  end
+end
+```
 
 **FP一覧エンドポイント（ルーティングエイリアス）:**
 | メソッド | エンドポイント | コントローラー#アクション | リクエスト | レスポンス | エラー |
@@ -1394,7 +1522,39 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 
 ## テスト戦略
 
-本システムは、RSpec、FactoryBot、Shoulda Matchersを使用した3層のテスト戦略を採用する。
+本システムは、RSpec、FactoryBot、Shoulda Matchersを使用した4層のテスト戦略を採用する。
+
+### ユースケーステスト（spec/use_cases/）
+
+**対象:** アプリケーション層の横断的関心事とビジネスユースケース
+
+**重要テストケース:**
+
+1. **Authenticate（spec/use_cases/concerns/authenticate_spec.rb）:**
+   - 有効なトークンでユーザーが返されること
+   - 無効なトークンで`AuthenticationError`が発生すること
+   - 期限切れトークンで`AuthenticationError`が発生すること
+   - ユーザーが存在しない場合、`AuthenticationError`が発生すること
+
+2. **CreateReservation（spec/use_cases/application_services/create_reservation_spec.rb）:**
+   - 有効なパラメータで予約が作成されること
+   - 予約作成後、`TimeSlot.reserved`が`true`に更新されること
+   - 存在しない`time_slot_id`で`TimeSlotNotFoundError`が発生すること
+   - 既に予約済みの枠で`TimeSlotNotAvailableError`が発生すること
+
+### インフラテスト（spec/infrastructure/）
+
+**対象:** インフラ層の技術サービス
+
+**重要テストケース:**
+
+1. **JwtDecoder（spec/infrastructure/jwt_decoder_spec.rb）:**
+   - 有効なトークンでペイロードが返されること
+   - `nil`トークンで`nil`が返されること
+   - 無効な署名で`DecodeError`が発生すること
+   - 期限切れで`DecodeError`が発生すること
+   - `encode`メソッドがJWTトークンを生成すること
+   - 生成したトークンがデコード可能であることを検証
 
 ### モデルテスト（spec/models/）
 
@@ -1528,6 +1688,8 @@ end
 
 ### テストカバレッジ目標
 
+- **ユースケース層:** 100%（すべてのアプリケーションサービス、横断的関心事）
+- **インフラ層:** 100%（すべての技術サービス）
 - **モデル:** 100%（すべてのバリデーション、アソシエーション、メソッド）
 - **コントローラー:** 90%以上（主要なハッピーパス、エラーケース）
 - **統合テスト:** 主要ユーザーフロー3パターン以上
