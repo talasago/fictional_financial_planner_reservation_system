@@ -1,0 +1,15 @@
+class User < ApplicationRecord
+  attr_accessor name: String
+  attr_accessor role: Integer
+
+  def customer?: () -> bool
+  def financial_planner?: () -> bool
+
+  # ActiveRecord query interface
+  # where accepts specific conditions for User model columns
+  def self.where: (role: Symbol | Integer) -> ActiveRecord::Relation[User]
+
+  # Scopes return ActiveRecord::Relation which behaves like an Array of Users
+  def self.financial_planners: () -> ActiveRecord::Relation[User]
+  def self.customers: () -> ActiveRecord::Relation[User]
+end

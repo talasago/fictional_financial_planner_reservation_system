@@ -1,0 +1,53 @@
+require 'rails_helper'
+
+RSpec.describe User, type: :model do
+  describe 'バリデーション' do
+    it { should validate_presence_of(:name) }
+    it { should validate_length_of(:name).is_at_most(100) }
+    it { should validate_presence_of(:role) }
+  end
+
+  describe 'enum' do
+    it { should define_enum_for(:role).with_values(customer: 0, financial_planner: 1) }
+
+    describe 'デフォルト値' do
+      subject { User.create!(name: 'Test User') }
+
+      it 'should default to customer' do
+        expect(subject.role).to eq('customer')
+      end
+    end
+  end
+
+  describe 'スコープ' do
+    before do
+      @customer1 = User.create!(name: 'Customer 1', role: :customer)
+      @customer2 = User.create!(name: 'Customer 2', role: :customer)
+      @fp1 = User.create!(name: 'FP 1', role: :financial_planner)
+      @fp2 = User.create!(name: 'FP 2', role: :financial_planner)
+    end
+
+    describe '.financial_planners' do
+      subject { User.financial_planners }
+
+      it 'should return only financial planners' do
+        expect(subject).to contain_exactly(@fp1, @fp2)
+      end
+    end
+
+    describe '.customers' do
+      subject { User.customers }
+
+      it 'should return only customers' do
+        expect(subject).to contain_exactly(@customer1, @customer2)
+      end
+    end
+  end
+
+  describe 'アソシエーション' do
+    # NOTE: これらのテストは対応するテーブルが作成されたら有効化する
+    # タスク2.1でtime_slotsテーブル、タスク3.1でreservationsテーブルが作成される予定
+    xit { should have_many(:reservations).dependent(:destroy) }
+    xit { should have_many(:time_slots).dependent(:destroy) }
+  end
+end

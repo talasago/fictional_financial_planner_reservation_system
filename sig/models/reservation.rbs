@@ -1,0 +1,7 @@
+class Reservation < ApplicationRecord
+  attr_accessor user_id: Integer
+  attr_accessor time_slot_id: Integer
+
+  def user: () -> User
+  def time_slot: () -> TimeSlot
+end
