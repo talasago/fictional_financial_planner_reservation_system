@@ -55,6 +55,12 @@ group :development, :test do
 
   # Fake data generator [https://github.com/faker-ruby/faker]
   gem "faker"
+
+  # Type signature for Ruby [https://github.com/ruby/rbs]
+  gem "rbs"
+
+  # Static type checker [https://github.com/soutaro/steep]
+  gem "steep"
 end
 
 group :test do
