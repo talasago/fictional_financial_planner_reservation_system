@@ -127,13 +127,45 @@ end
   - Faker: ダミーデータの生成
   - Shoulda Matchers: モデルのバリデーションやアソシエーションテスト用マッチャー
 
+## 環境設定管理
+
+### データベース設定の共通化
+このプロジェクトでは、開発環境とCI環境のMySQL設定を`.env`ファイルで一元管理しています。
+
+**設定ファイル:**
+- `.env.development`: 開発環境用設定（Git管理対象）
+  - Docker Composeが`env_file:`ディレクティブで自動読み込み
+  - MySQL 8.0.35、パスワード認証を使用
+- `.env.ci`: CI環境用設定（Git管理対象）
+  - GitHub Actions workflowで`cat .env.ci >> $GITHUB_ENV`により読み込み
+  - MySQL 8.0.35、パスワードなし認証を使用
+
+**重要な原則:**
+- MySQL設定（バージョン、認証方式）は開発環境とCI環境で統一
+- `.env.development`と`.env.ci`、および`ci.yml`のMySQLサービス設定を同期
+- 設定変更時は`.env.ci`と`ci.yml`の`services.mysql.image`を両方更新すること
+  - 注: MySQLサービスはジョブ開始前に起動するため、imageバージョンは手動で同期が必要
+
 ## デプロイメント
 
 ### 環境変数
-**開発/テスト環境:**
-- `DATABASE_USERNAME`: MySQLユーザー名（デフォルト: root）
-- `DATABASE_PASSWORD`: MySQLパスワード（デフォルト: 空）
-- `DATABASE_HOST`: MySQLホスト（デフォルト: 127.0.0.1）
+**開発環境（Docker Compose）:**
+設定は`.env.development`で管理:
+- `DATABASE_HOST`: MySQLホスト（db）
+- `DATABASE_USERNAME`: MySQLユーザー名（root）
+- `DATABASE_PASSWORD`: MySQLパスワード（password）
+- `MYSQL_ROOT_PASSWORD`: MySQLルートパスワード（password）
+- `MYSQL_DATABASE`: データベース名（app_development）
+
+**CI環境（GitHub Actions）:**
+設定は`.env.ci`で管理（`.github/workflows/ci.yml`で読み込み）:
+- `DATABASE_HOST`: MySQLホスト（127.0.0.1）
+- `DATABASE_USERNAME`: MySQLユーザー名（root）
+- `DATABASE_PASSWORD`: MySQLパスワード（空）
+- `RAILS_ENV`: Rails環境（test）
+
+注: MySQLサービスの設定（`image: mysql:8.0.35`、`MYSQL_ALLOW_EMPTY_PASSWORD`）は
+GitHub Actionsの制限により`ci.yml`内で直接定義
 
 **本番環境（Render + Aiven MySQL）:**
 - `DATABASE_URL`: SSLを含む完全なデータベースURL（形式: `mysql2://user:pass@host:port/database?ssl-mode=REQUIRED`）
