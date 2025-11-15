@@ -114,10 +114,66 @@ Run RuboCop to check code style:
 bin/rubocop
 ```
 
+### Type checking
+
+Run type check with RBS and Steep:
+
+```bash
+bin/typecheck
+```
+
+Or use Steep directly:
+
+```bash
+bundle exec steep check
+```
+
+List installed RBS type definitions:
+
+```bash
+bundle exec rbs collection list
+```
+
 ### Security scan
 
 Run Brakeman to scan for security vulnerabilities:
 
 ```bash
 bin/brakeman
+```
+
+## Type System (RBS + Steep)
+
+This project uses RBS for type signatures and Steep for static type checking.
+
+### Type Definition Files
+
+Type definitions are stored in the `sig/` directory:
+
+- `sig/application_record.rbs` - Base model type definitions
+- `sig/application_controller.rbs` - Base controller type definitions
+- `sig/models/` - Model type definitions
+
+### Adding Type Definitions
+
+When creating new models or controllers, add corresponding `.rbs` files in the `sig/` directory following the same directory structure as your source code.
+
+Example for a User model:
+
+```ruby
+# app/models/user.rb
+class User < ApplicationRecord
+  def full_name
+    "#{first_name} #{last_name}"
+  end
+end
+```
+
+```rbs
+# sig/models/user.rbs
+class User < ApplicationRecord
+  def first_name: () -> String
+  def last_name: () -> String
+  def full_name: () -> String
+end
 ```
