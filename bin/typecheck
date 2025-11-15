@@ -1,0 +1,13 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# 型チェック実行スクリプト
+# Usage: bin/typecheck
+
+puts "Running type check with Steep..."
+puts "=" * 50
+
+system("bundle exec steep check") || exit(1)
+
+puts "=" * 50
+puts "Type check completed successfully!"
