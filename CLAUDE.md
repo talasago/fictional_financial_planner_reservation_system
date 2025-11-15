@@ -8,34 +8,58 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 主要コマンド
 
+**重要**: このプロジェクトでは、Gemのインストールやコマンド実行は必ずdevcontainer内で行ってください。
+
+### devcontainer使用方法
+```bash
+# devcontainer内でコマンドを実行（サービス名: app）
+docker compose -f .devcontainer/docker-compose.yml exec app [コマンド]
+
+# 例: bundle install
+docker compose -f .devcontainer/docker-compose.yml exec app bundle install
+
+# 例: テスト実行
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec
+
+# 例: Railsコンソール
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails console
+```
+
 ### セットアップとデータベース
 ```bash
-bundle install                     # 依存関係のインストール
-bin/rails db:create               # データベース作成
-bin/rails db:ridgepole:apply      # スキーマ適用（Ridgepoleを使用、マイグレーションは使用しない）
-bin/rails db:seed                 # シードデータの読み込み
+docker compose -f .devcontainer/docker-compose.yml exec app bundle install                     # 依存関係のインストール
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:create               # データベース作成
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply      # スキーマ適用（Ridgepoleを使用、マイグレーションは使用しない）
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:seed                 # シードデータの読み込み
 ```
 
 ### 開発
 ```bash
-bin/rails server                  # 開発サーバー起動（ポート3000）
-bundle exec rspec                 # テストスイート実行
-bin/rails console                 # Railsコンソールを開く
-bundle exec rspec spec/path/to/specific_spec.rb  # 単一テストファイル実行
-bundle exec rspec spec/path/to/specific_spec.rb:line_number  # 単一テスト実行
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails server                  # 開発サーバー起動（ポート3000）
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec                 # テストスイート実行
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails console                 # Railsコンソールを開く
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec spec/path/to/specific_spec.rb  # 単一テストファイル実行
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec spec/path/to/specific_spec.rb:line_number  # 単一テスト実行
 ```
 
 ### コード品質
 ```bash
-bin/rubocop                       # コードスタイルチェック（Rails Omakase）
-bin/rubocop -a                    # スタイル問題の自動修正
-bin/brakeman                      # セキュリティ脆弱性スキャン
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rubocop                       # コードスタイルチェック（Rails Omakase）
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rubocop -a                    # スタイル問題の自動修正
+docker compose -f .devcontainer/docker-compose.yml exec app bin/brakeman                      # セキュリティ脆弱性スキャン
+```
+
+### 型チェック（RBS/Steep）
+```bash
+docker compose -f .devcontainer/docker-compose.yml exec app bin/typecheck                     # 型チェック実行
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rbs collection list   # インストール済み型定義ライブラリの確認
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec steep check           # Steepによる型チェック（詳細）
 ```
 
 ### データベーススキーマ管理
 ```bash
-bin/rails db:ridgepole:apply --dry-run  # スキーマ変更のプレビュー
-bin/rails db:ridgepole:apply            # スキーマ変更の適用
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply --dry-run  # スキーマ変更のプレビュー
+docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply            # スキーマ変更の適用
 ```
 
 ## アーキテクチャ
@@ -147,6 +171,16 @@ end
 - コントローラー: `{resource}_controller.rb`（例: `tmp_messages_controller.rb`）
 - RSpecテスト: `{source_file}_spec.rb`（例: `tmp_message_spec.rb`）
 - FactoryBot: `{model_name}.rb`（例: `tmp_messages.rb`、配置: `spec/factories/`）
+- RBS型定義: `{source_file}.rbs`（例: `tmp_message.rbs`、配置: `sig/`）
+
+### RBS型定義の運用
+- **配置**: `sig/`ディレクトリ配下でソース構造をミラー
+  - モデル: `sig/models/`
+  - コントローラー: `sig/controllers/`
+  - その他: ソースと同じディレクトリ構造
+- **更新タイミング**: クラス/メソッド変更時は同時に型定義を更新
+- **型チェック**: コミット前に`docker compose exec web bin/typecheck`を実行
+- **CI/CD**: 型チェックをCIパイプラインに組み込み（推奨）
 
 ## 技術スタック
 
@@ -156,3 +190,4 @@ end
 - **Webサーバー**: Puma
 - **コンテナ化**: Docker
 - **オーケストレーション**: Kamal
+- **型システム**: RBS + Steep（静的型チェック）
