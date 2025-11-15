@@ -58,3 +58,6 @@ build-iPhoneSimulator/
 
 # Ignore master key for decrypting credentials and more.
 /config/master.key
+
+# RBS collection (型定義ライブラリキャッシュ)
+/.gem_rbs_collection/
