@@ -65,10 +65,22 @@ The application will be available at `http://localhost:3000`
 
 ## Running tests
 
-Execute the test suite:
+Execute the test suite using RSpec:
 
 ```bash
-bin/rails test
+bundle exec rspec
+```
+
+Run specific test files:
+
+```bash
+bundle exec rspec spec/models/user_spec.rb
+```
+
+Run a specific test:
+
+```bash
+bundle exec rspec spec/models/user_spec.rb:10
 ```
 
 ## Deployment
