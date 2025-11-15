@@ -140,6 +140,7 @@ end
   - FactoryBot: テストデータの生成
   - Faker: ダミーデータの生成
   - Shoulda Matchers: モデルのバリデーションやアソシエーションテスト用マッチャー
+詳細なルールは[spec/CLAUDE.md](spec/CLAUDE.md)を参照。
 
 ## 環境設定管理
 
