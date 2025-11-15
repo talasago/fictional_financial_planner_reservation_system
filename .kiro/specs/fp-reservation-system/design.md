@@ -138,7 +138,7 @@ graph TB
   - カスタムバリデーターは複雑な営業時間ルールをカプセル化
   - JWTトークンベース認証でRESTful API原則（ステートレス）に準拠、モバイル・クロスオリジン対応を実現
   - roleベース認可でシンプルなアクセス制御を実装
-- **技術スタック整合性:** Ruby 3.4.6、Rails 8.0.3、MySQL 8+、RSpec、FactoryBot、Shoulda Matchersという確立されたスタックを踏襲（JWTライブラリのみ追加）
+- **技術スタック整合性:** Ruby 3.4.6、Rails 8.0.3、MySQL 8+、RSpec、FactoryBot、Shoulda Matchers、RBS、Steepという確立されたスタックを踏襲（JWTライブラリのみ追加）
 - **ステアリング準拠:** `structure.md`, `tech.md`, `product.md`で定義されたRails API専用設計、Ridgepole管理、RESTful設計原則に完全準拠
 
 ## 技術スタック整合性
@@ -149,6 +149,7 @@ graph TB
 - **Ruby 3.4.6 & Rails 8.0.3:** 標準的なActive RecordモデルとAction Controllerを使用
 - **MySQL 8+ with Ridgepole:** `db/Schemafile`への宣言的スキーマ定義を追加
 - **RSpec & FactoryBot & Shoulda Matchers:** 既存のテストインフラを拡張
+- **RBS & Steep:** 静的型チェックによる品質保証を実装
 - **Puma Webサーバー:** 設定変更なし
 - **Solid Cache/Queue/Cable:** 本フェーズでは未使用、将来的な通知機能実装時に活用
 
@@ -1694,16 +1695,166 @@ end
 - **コントローラー:** 90%以上（主要なハッピーパス、エラーケース）
 - **統合テスト:** 主要ユーザーフロー3パターン以上
 
+## 型チェック戦略
+
+本システムは、RBS（Ruby Signature）とSteep静的型チェッカーを使用して、実行前に型の整合性を検証する。動的テスト（RSpec）と静的型チェック（Steep）を組み合わせることで、包括的な品質保証を実現する。
+
+### 型システムの目的
+
+- **早期エラー検出:** 実行前に型の不整合を発見し、バグを未然に防ぐ
+- **ドキュメント効果:** メソッドシグネチャが明示的なドキュメントとして機能
+- **リファクタリング支援:** 型エラーを通じて変更の影響範囲を把握
+- **IDE補完強化:** エディタの補完機能を向上させ、開発効率を改善
+
+### 型定義ファイル配置
+
+型定義ファイルは`sig/`ディレクトリ配下に、ソースコードと同じディレクトリ構造で配置する。
+
+```
+sig/
+├── application_record.rbs          # ApplicationRecord型定義
+├── application_controller.rbs      # ApplicationController型定義
+├── models/
+│   ├── user.rbs                    # Userモデル型定義
+│   ├── time_slot.rbs               # TimeSlotモデル型定義
+│   └── reservation.rbs             # Reservationモデル型定義
+├── controllers/
+│   └── api/
+│       ├── users_controller.rbs
+│       ├── time_slots_controller.rbs
+│       └── reservations_controller.rbs
+├── validators/
+│   └── time_slot_validator.rbs
+├── use_cases/
+│   └── create_reservation.rbs
+└── infrastructure/
+    └── jwt_decoder.rbs
+```
+
+### 型チェック対象
+
+**チェック対象:**
+- `app/models/` - すべてのドメインモデル
+- `app/controllers/` - すべてのAPIコントローラー
+- `app/validators/` - カスタムバリデーター
+- `app/use_cases/` - アプリケーションサービス
+- `app/infrastructure/` - インフラストラクチャサービス
+
+**チェック除外:**
+- `app/mailers/` - 本プロジェクトでは使用しないため
+- `app/jobs/` - 本プロジェクトでは使用しないため
+
+### 型定義の例
+
+**Userモデル（sig/models/user.rbs）:**
+```rbs
+class User < ApplicationRecord
+  attr_accessor id: Integer
+  attr_accessor email: String
+  attr_accessor name: String
+  attr_accessor role: String
+  attr_accessor created_at: Time
+  attr_accessor updated_at: Time
+
+  def customer?: () -> bool
+  def financial_planner?: () -> bool
+
+  # Associations
+  def time_slots: () -> ActiveRecord::Associations::CollectionProxy[TimeSlot]
+  def reservations: () -> ActiveRecord::Associations::CollectionProxy[Reservation]
+end
+```
+
+**UsersController（sig/controllers/api/users_controller.rbs）:**
+```rbs
+module Api
+  class UsersController < ApplicationController
+    def create: () -> void
+    def show: () -> void
+    def me: () -> void
+
+    private
+
+    def user_params: () -> ActionController::Parameters
+  end
+end
+```
+
+**CreateReservationユースケース（sig/use_cases/create_reservation.rbs）:**
+```rbs
+module UseCases
+  class CreateReservation
+    def initialize: (user: User, time_slot_id: Integer) -> void
+    def call: () -> Reservation
+  end
+end
+```
+
+### Steepfile設定
+
+**型チェック設定（Steepfile）:**
+```ruby
+target :app do
+  signature "sig"
+  check "app"
+
+  # 型チェック対象から除外
+  ignore "app/mailers/**/*.rb"
+  ignore "app/jobs/**/*.rb"
+
+  configure_code_diagnostics(D::Ruby.strict)
+end
+```
+
+### 型チェック実行
+
+**ローカル開発環境:**
+```bash
+# devcontainer内で実行
+docker compose -f .devcontainer/docker-compose.yml exec app bin/typecheck
+
+# または直接Steepを実行
+docker compose -f .devcontainer/docker-compose.yml exec app bundle exec steep check
+```
+
+**期待される出力:**
+```
+# Type checking files:
+
+....
+
+No type error detected. 🫖
+```
+
+### 開発ワークフロー
+
+1. **新規モデル作成時:**
+   - `app/models/user.rb`を作成
+   - `sig/models/user.rbs`を同時に作成
+   - 型チェック実行: `bin/typecheck`
+
+2. **メソッド追加時:**
+   - Rubyコードにメソッドを追加
+   - 対応する`.rbs`ファイルにシグネチャを追加
+   - 型チェック実行: `bin/typecheck`
+
+3. **リファクタリング時:**
+   - 型チェックを実行して変更前の状態を確認
+   - コード変更
+   - 型エラーを修正しながら影響範囲を把握
+
 ### CI/CD統合
 
 **GitHub Actions（.github/workflows/ci.yml）:**
 ```yaml
 - name: Run tests
   run: bundle exec rspec
+- name: Run type check
+  run: bin/typecheck
 - name: Run RuboCop
   run: bin/rubocop
 - name: Run Brakeman
   run: bin/brakeman
 ```
 
-すべてのプルリクエストで自動的にテストスイート、コード品質チェック、セキュリティスキャンを実行する。
+すべてのプルリクエストで自動的にテストスイート、型チェック、コード品質チェック、セキュリティスキャンを実行する。
