@@ -7,9 +7,9 @@ class User < ApplicationRecord
 
   # ActiveRecord query interface
   # where accepts specific conditions for User model columns
-  def self.where: (role: Symbol | Integer) -> ActiveRecord::Relation[User]
+  def self.where: (role: Symbol | Integer) -> _ActiveRecord_Relation[User, Integer]
 
   # Scopes return ActiveRecord::Relation which behaves like an Array of Users
-  def self.financial_planners: () -> ActiveRecord::Relation[User]
-  def self.customers: () -> ActiveRecord::Relation[User]
+  def self.financial_planners: () -> _ActiveRecord_Relation[User, Integer]
+  def self.customers: () -> _ActiveRecord_Relation[User, Integer]
 end
