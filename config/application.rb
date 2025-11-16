@@ -16,6 +16,10 @@ module Workspace
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # app/infrastructureディレクトリをZeitwerkの管理から除外
+    # Infrastructureモジュール配下のクラスとして扱うため、手動でロード
+    Rails.autoloaders.main.ignore(Rails.root.join("app/infrastructure"))
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
