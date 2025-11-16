@@ -3,12 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Infrastructure::JwtDecoder do
-  # テスト用の秘密鍵を設定
-  let(:secret_key) { "test_secret_key" }
-
-  before do
-    allow(Rails.application.credentials).to receive(:secret_key_base).and_return(secret_key)
-  end
+  setup_jwt_secret_key
 
   describe ".encode" do
     subject { described_class.encode(payload) }
