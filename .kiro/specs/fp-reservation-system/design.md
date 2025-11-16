@@ -50,7 +50,7 @@
 **新規追加コンポーネント:**
 - 3つのドメインモデル: `User`（roleベース：customer/financial_planner）, `TimeSlot`, `Reservation`
 - 3つのAPIコントローラー: `UsersController`, `TimeSlotsController`, `ReservationsController`
-- 認証機能: JWTトークンベース認証（アプリケーション層の横断的関心事 + インフラ層のJWT検証）
+- 認証機能: JWTトークンベース認証（プレゼンテーション層の横断的関心事 + インフラ層のJWT検証）
 - 認可機能: roleベース認可メソッド（`authorize_financial_planner!`）
 - バリデーション: モデルレイヤーでのビジネスルール実装
 - カスタムバリデーター: 営業時間検証用（`TimeSlotValidator`、`app/models/validators/`配下）
@@ -69,13 +69,13 @@ graph TB
             UC[UsersController]
             TSC[TimeSlotsController]
             RC[ReservationsController]
+
+            subgraph "Concerns (横断的関心事)"
+                AuthConcern[Authenticatable<br/>認証・認可]
+            end
         end
 
         subgraph "Application Layer"
-            subgraph "Concerns (横断的関心事)"
-                AuthUC[Authenticate<br/>認証ユースケース]
-            end
-
             subgraph "Application Services"
                 AS_CR[CreateReservation<br/>ApplicationService]
             end
@@ -106,9 +106,9 @@ graph TB
 
     Client --> Routes
     Routes --> AC
-    AC --> AuthUC
-    AuthUC --> JwtDec
-    AuthUC --> U
+    AC --> AuthConcern
+    AuthConcern --> JwtDec
+    AuthConcern --> U
 
     AC --> UC
     AC --> TSC
@@ -373,7 +373,7 @@ app/
 | 層 | 責任 | 例 |
 |----|------|-----|
 | **プレゼンテーション層** | HTTPリクエスト/レスポンス処理、JSON変換、HTTPヘッダー抽出 | `Api::ReservationsController`、`ApplicationController` |
-| **アプリケーション層** | ユースケースの調整、横断的関心事、トランザクション管理、例外変換 | `UseCases::ApplicationServices::Reservations::CreateReservation`<br>`UseCases::Concerns::Authenticate` |
+| **アプリケーション層** | ユースケースの調整、トランザクション管理、例外変換 | `UseCases::ApplicationServices::Reservations::CreateReservation` |
 | **ドメイン層** | ビジネスルール、不変条件の保証、ドメイン知識のカプセル化、role判定 | `Reservation`（集約ルート）、`Domain::ValueObjects::BusinessHours`<br>`User#financial_planner?` |
 | **インフラ層** | 技術的実装詳細、外部ライブラリ、ドメイン非依存の技術サービス | `Infrastructure::JwtDecoder` |
 
@@ -400,18 +400,21 @@ app/
 sequenceDiagram
     participant C as クライアント
     participant RC as ReservationsController
+    participant Auth as Authenticatable<br/>Concern
     participant AS as CreateReservation<br/>ApplicationService
     participant R as Reservation<br/>集約ルート
     participant TS as TimeSlot
     participant DB as データベース
 
     C->>RC: POST /api/reservations<br/>{user_id, time_slot_id}
-    RC->>RC: 認証チェック<br/>(current_user存在確認)
+    RC->>Auth: authenticate_request!
 
-    alt 未認証
+    alt 認証失敗
+        Auth-->>RC: raise AuthenticationError
         RC-->>C: 401 Unauthorized
     end
 
+    Auth-->>RC: @current_user設定
     RC->>AS: call(user, time_slot_id)
     AS->>DB: BEGIN TRANSACTION
 
@@ -455,9 +458,11 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start([POST /api/time_slots]) --> Auth{認証済み<br/>FP?}
-    Auth -->|No| Unauth[401 Unauthorized]
-    Auth -->|Yes| Parse[パラメータ解析<br/>start_time, fp_id]
+    Start([POST /api/time_slots]) --> Auth[authenticate_request!]
+    Auth -->|認証失敗| Unauth[401 Unauthorized<br/>AuthenticationError]
+    Auth -->|認証成功| FPCheck[authorize_financial_planner!]
+    FPCheck -->|FP権限なし| Forbidden[401 Unauthorized<br/>AuthenticationError]
+    FPCheck -->|FP権限あり| Parse[パラメータ解析<br/>start_time, fp_id]
 
     Parse --> CreateTS[TimeSlot.new<br/>start_time, fp_id]
     CreateTS --> Validate[TimeSlotValidator<br/>実行]
@@ -484,6 +489,7 @@ flowchart TD
     RejectTime --> ValidationError
     RejectInterval --> ValidationError
     Unauth --> End([終了])
+    Forbidden --> End
     Conflict --> End
     ValidationError --> End
     Success --> End
@@ -675,63 +681,6 @@ end
 - `ActiveRecord::RecordNotFound` → `TimeSlotNotFoundError`（ドメイン例外）
 - `Reservation::TimeSlotAlreadyReservedError` → `TimeSlotNotAvailableError`（ドメイン例外）
 
-### アプリケーション層コンポーネント（横断的関心事）
-
-#### UseCases::Concerns::Authenticate
-
-**責任と境界**
-- **主要責任:** JWTトークンから現在のユーザーを特定し、認証済みユーザーを返す
-- **ドメイン境界:** アプリケーション層の横断的関心事
-- **データ所有権:** なし（JWT検証をインフラ層に委譲、user_idからUserエンティティ取得）
-- **トランザクション境界:** なし（読み取りのみ）
-
-**依存関係**
-- **インバウンド:** `ApplicationController`
-- **アウトバウンド:** `Infrastructure::JwtDecoder`（JWT検証）、`User`モデル（ドメイン層）
-- **外部:** なし
-
-**契約定義**
-
-**認証ユースケースインターフェース:**
-```ruby
-# app/use_cases/concerns/authenticate.rb
-module UseCases
-  module Concerns
-    class Authenticate
-      class AuthenticationError < StandardError; end
-
-      def initialize(token)
-        @token = token
-      end
-
-      # @return [User] 認証されたユーザー
-      # @raise [AuthenticationError] 認証失敗時
-      def call
-        payload = Infrastructure::JwtDecoder.decode(@token)
-
-        user = User.find_by(id: payload[:user_id])
-        raise AuthenticationError, "ユーザーが見つかりません" unless user
-
-        user
-      rescue Infrastructure::JwtDecoder::DecodeError => e
-        raise AuthenticationError, "認証が必要です: #{e.message}"
-      end
-    end
-  end
-end
-```
-
-**事前条件:**
-- `token`が文字列（JWTトークン）
-
-**事後条件:**
-- 成功時、認証済みの`User`オブジェクトが返される
-- 失敗時、`AuthenticationError`が発生
-
-**依存性逆転:**
-- ドメイン層（`User`）に依存するが、インフラ層のJWT検証詳細は`JwtDecoder`にカプセル化
-- アプリケーション層の責務：トークン検証をインフラ層に委譲し、user_idからUserエンティティを取得
-
 ### インフラ層コンポーネント
 
 #### Infrastructure::JwtDecoder
@@ -743,7 +692,7 @@ end
 - **トランザクション境界:** なし（純粋関数）
 
 **依存関係**
-- **インバウンド:** `UseCases::Concerns::AuthenticateUser`
+- **インバウンド:** `Authenticatable` Concern（プレゼンテーション層）
 - **アウトバウンド:** `jwt` gem（外部ライブラリ）
 - **外部:** なし（ドメインモデル非依存）
 
@@ -797,20 +746,103 @@ end
 - 純粋な技術的検証のみを実施
 - ステートレス（トークン有効期限はペイロードに含まれる）
 
+### プレゼンテーション層コンポーネント（横断的関心事）
+
+#### Authenticatable Concern
+
+**責任と境界**
+- **主要責任:** HTTPリクエストの認証・認可を提供する横断的関心事
+- **ドメイン境界:** プレゼンテーション層（Controller）
+- **データ所有権:** なし（JWT検証をインフラ層に委譲、user_idからUserエンティティ取得）
+- **トランザクション境界:** なし（読み取りのみ）
+
+**依存関係**
+- **インバウンド:** `ApplicationController`（include経由）、すべてのAPIコントローラー
+- **アウトバウンド:** `Infrastructure::JwtDecoder`（JWT検証）、`User`モデル（ドメイン層）
+- **外部:** HTTPヘッダー（`Authorization: Bearer <token>`）
+
+**契約定義**
+
+**Concernインターフェース:**
+```ruby
+# app/controllers/concerns/authenticatable.rb
+module Authenticatable
+  extend ActiveSupport::Concern
+
+  class AuthenticationError < StandardError; end
+
+  included do
+    rescue_from AuthenticationError do |e|
+      render json: { error: e.message }, status: :unauthorized
+    end
+  end
+
+  attr_reader :current_user
+
+  def authenticate_request!
+    token = extract_token_from_header
+    payload = Infrastructure::JwtDecoder.decode(token)
+    @current_user = User.find(payload["user_id"])
+  rescue Infrastructure::JwtDecoder::DecodeError => e
+    raise AuthenticationError, "認証エラー: #{e.message}"
+  rescue Infrastructure::JwtDecoder::ExpiredSignatureError => e
+    raise AuthenticationError, e.message
+  rescue ActiveRecord::RecordNotFound
+    raise AuthenticationError, "ユーザーが見つかりません"
+  end
+
+  def authorize_financial_planner!
+    raise AuthenticationError, 'アクセス権限がありません' unless current_user&.financial_planner?
+  end
+
+  private
+
+  def extract_token_from_header
+    header = request.headers["Authorization"]
+    raise AuthenticationError, "Authorizationヘッダーがありません" if header.blank?
+
+    parts = header.split(" ")
+    raise AuthenticationError, "トークン形式が不正です" if parts.first != "Bearer" || parts.last.blank?
+
+    parts.last
+  end
+end
+```
+
+**事前条件:**
+- リクエストに`Authorization: Bearer <token>`ヘッダーが含まれる（認証が必要なアクションの場合）
+
+**事後条件:**
+- `authenticate_request!`成功時、`@current_user`が設定される
+- `authenticate_request!`失敗時、`AuthenticationError`が発生し、`rescue_from`で401エラーを返す
+- `authorize_financial_planner!`成功時、`current_user.financial_planner?`がtrueであることが保証される
+
+**設計の特徴:**
+- **before_actionを使わない:** 各アクションで明示的に呼び出す（コールバック地獄回避）
+- **例外ベース:** `rescue_from`で集中的にエラーハンドリング
+- **publicメソッド:** `authenticate_request!`、`authorize_financial_planner!`、`current_user`はアクションから呼び出すため公開
+- **privateメソッド:** `extract_token_from_header`は内部実装の詳細
+
+**責任の分離:**
+- **HTTPヘッダー抽出:** `extract_token_from_header`（プレゼンテーション層）
+- **JWT検証:** `Infrastructure::JwtDecoder`（インフラ層）に委譲
+- **ユーザー取得:** `User.find`（ドメイン層）
+- **role判定:** `User#financial_planner?`（ドメイン層）に委譲
+
 ### 認証・認可管理（プレゼンテーション層）
 
 #### ApplicationController
 
 **責任と境界**
-- **主要責任:** すべてのAPIコントローラーの基底クラスとして、認証ユースケース呼び出しとroleベース認可を提供
+- **主要責任:** すべてのAPIコントローラーの基底クラスとして、共通機能（認証Concern）を提供
 - **ドメイン境界:** プレゼンテーション層（HTTP）
-- **データ所有権:** なし（認証ユースケースに委譲）
+- **データ所有権:** なし
 - **トランザクション境界:** なし
 
 **依存関係**
 - **インバウンド:** すべてのAPIコントローラー（`UsersController`, `TimeSlotsController`, `ReservationsController`）
-- **アウトバウンド:** `UseCases::Concerns::Authenticate`、`User`モデル（role判定のみ）
-- **外部:** HTTPヘッダー（`Authorization: Bearer <token>`）
+- **アウトバウンド:** `Authenticatable` Concern
+- **外部:** なし
 
 **契約定義**
 
@@ -818,46 +850,48 @@ end
 ```ruby
 # app/controllers/application_controller.rb
 class ApplicationController < ActionController::API
-  before_action :authenticate_request!
+  include Authenticatable
+end
+```
 
-  private
+**使用例（各コントローラー）:**
+```ruby
+# app/controllers/api/users_controller.rb
+module Api
+  class UsersController < ApplicationController
+    def index
+      authenticate_request!  # 明示的に認証を呼び出す
 
-  # HTTPヘッダーからトークンを抽出し、認証ユースケースを呼び出す
-  # @return [void]
-  def authenticate_request!
-    token = request.headers['Authorization']&.split(' ')&.last
-    authenticator = UseCases::Concerns::Authenticate.new(token)
-    @current_user = authenticator.call
-  rescue UseCases::Concerns::Authenticate::AuthenticationError => e
-    render json: { error: e.message }, status: :unauthorized
+      users = User.all
+      render json: users
+    end
   end
+end
 
-  # 現在認証されているユーザーを取得
-  # @return [User, nil] 認証済みユーザー、またはnil
-  def current_user
-    @current_user
-  end
+# app/controllers/api/time_slots_controller.rb
+module Api
+  class TimeSlotsController < ApplicationController
+    def create
+      authenticate_request!        # 認証
+      authorize_financial_planner! # FP権限チェック
 
-  # FP権限を持つユーザーのみアクセス可能にする認可フィルター
-  # @raise [ActionController::ForbiddenError] FP権限がない場合403を返す
-  def authorize_financial_planner!
-    render json: { error: 'アクセス権限がありません' }, status: :forbidden unless current_user&.financial_planner?
+      time_slot = current_user.time_slots.create!(time_slot_params)
+      render json: time_slot, status: :created
+    end
+
+    private
+
+    def time_slot_params
+      params.require(:time_slot).permit(:start_time, :end_time)
+    end
   end
 end
 ```
 
-**事前条件:**
-- リクエストに`Authorization: Bearer <token>`ヘッダーが含まれる（認証が必要なエンドポイントの場合）
-
-**事後条件:**
-- `authenticate_request!`呼び出し後、`current_user`が設定される（成功時）または401エラー（失敗時）
-- `authorize_financial_planner!`呼び出し後、`current_user.financial_planner?`がtrueであることが保証される（成功時）
-
-**責任の分離:**
-- **HTTPヘッダー抽出:** プレゼンテーション層の責務
-- **認証ロジック:** アプリケーション層（`Authenticate`）に委譲
-- **JWT検証:** インフラ層（`JwtDecoder`）に委譲
-- **role判定:** ドメイン層（`User#financial_planner?`）に委譲
+**設計方針:**
+- **before_action不使用:** コールバック地獄を回避するため、各アクションで明示的に認証メソッドを呼び出す
+- **Concernによる共通化:** `Authenticatable` Concernで認証ロジックを集約
+- **例外による制御:** 認証失敗時は例外を発生させ、処理を自動的に中断
 
 ### ユーザー管理ドメイン
 
@@ -1527,17 +1561,11 @@ add_foreign_key "reservations", "time_slots", on_delete: :cascade
 
 ### ユースケーステスト（spec/use_cases/）
 
-**対象:** アプリケーション層の横断的関心事とビジネスユースケース
+**対象:** アプリケーション層のビジネスユースケース
 
 **重要テストケース:**
 
-1. **Authenticate（spec/use_cases/concerns/authenticate_spec.rb）:**
-   - 有効なトークンでユーザーが返されること
-   - 無効なトークンで`AuthenticationError`が発生すること
-   - 期限切れトークンで`AuthenticationError`が発生すること
-   - ユーザーが存在しない場合、`AuthenticationError`が発生すること
-
-2. **CreateReservation（spec/use_cases/application_services/create_reservation_spec.rb）:**
+1. **CreateReservation（spec/use_cases/application_services/create_reservation_spec.rb）:**
    - 有効なパラメータで予約が作成されること
    - 予約作成後、`TimeSlot.reserved`が`true`に更新されること
    - 存在しない`time_slot_id`で`TimeSlotNotFoundError`が発生すること
