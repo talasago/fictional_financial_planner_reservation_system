@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+module Infrastructure
+  # JWT（JSON Web Token）のエンコード・デコード機能を提供するクラス
+  class JwtDecoder
+    # カスタムエラークラス
+    class DecodeError < StandardError
+    end
+
+    class ExpiredSignatureError < StandardError
+    end
+
+    TOKEN_EXPIRATION: ActiveSupport::Duration
+
+    def self.encode: (Hash[Symbol, untyped] payload) -> String
+
+    def self.decode: (String? token) -> Hash[String, untyped]
+
+    private
+
+    def self.secret_key: () -> String
+  end
+end
