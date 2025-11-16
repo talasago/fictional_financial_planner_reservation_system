@@ -30,21 +30,25 @@
   - _Requirements: 1.3, 1.4, 1.5_
 
 
-- [ ] 1.4 認証ユースケースを実装する
-- [ ] 1.4.1 認証ユースケース実装
-  - 認証ユースケースクラスを作成
-  - JWTトークンからユーザーIDを抽出する処理を実装
-  - ユーザーIDからユーザーエンティティを取得する処理を実装
-  - 認証エラーハンドリングを実装
+- [ ] 1.4 Authenticatable Concernを実装する
+- [ ] 1.4.1 Authenticatable Concern実装
+  - Controller Concern（`app/controllers/concerns/authenticatable.rb`）を作成
+  - `authenticate_request!`メソッドを実装（public）
+    - HTTPヘッダーからトークンを抽出
+    - JwtDecoderでトークンをデコード
+    - ユーザーIDからUserエンティティを取得
+  - `authorize_financial_planner!`メソッドを実装（public）
+  - `current_user`をattr_readerで定義
+  - `extract_token_from_header`メソッドを実装（private）
+  - `AuthenticationError`例外クラスを定義
+  - `rescue_from AuthenticationError`でエラーハンドリング
   - _Requirements: 1.3, 1.5_
 
 
-- [ ] 1.5 ApplicationControllerに認証・認可機能を統合する
+- [ ] 1.5 ApplicationControllerにAuthenticatable Concernを統合する
 - [ ] 1.5.1 ApplicationController実装
-  - リクエストヘッダーからJWTトークンを抽出する機能を実装
-  - 認証ユースケースを呼び出して現在のユーザーを設定する処理を実装
-  - FP権限のみアクセス可能にする認可フィルターを実装
-  - 未認証アクセス時のエラーレスポンス処理を実装
+  - `include Authenticatable`を追加
+  - before_actionは使用しない（各アクションで明示的に呼び出す）
   - _Requirements: 1.5_
 
 
@@ -54,7 +58,7 @@
   - UsersControllerを作成
   - ユーザー作成アクションを実装
   - バリデーションエラー時のレスポンス処理を実装
-  - 認証スキップ設定（公開エンドポイント）を実装
+  - 認証不要（公開エンドポイント）なので`authenticate_request!`を呼ばない
   - _Requirements: 1.1, 1.2, 4.1, 4.2, 4.3_
 
 
@@ -64,6 +68,7 @@
   - SessionsControllerを作成
   - ユーザーIDベースのログイン機能を実装（JWTトークン発行）
   - ユーザー不存在時のエラーハンドリングを実装
+  - 認証不要（公開エンドポイント）なので`authenticate_request!`を呼ばない
   - _Requirements: 1.3, 1.4, 4.4_
 
 
@@ -72,8 +77,9 @@
   - ユーザー詳細取得のルーティングを定義
   - FP一覧取得のルーティングを定義（エイリアス）
   - ユーザー詳細取得アクションを実装
+    - アクション内で`authenticate_request!`を明示的に呼び出す
   - FP一覧取得アクションを実装（roleフィルタリング）
-  - 未認証アクセス時のエラーハンドリングを実装
+    - アクション内で`authenticate_request!`を明示的に呼び出す
   - _Requirements: 1.6, FP一覧取得（追加要件）, 4.6_
 
 
@@ -129,8 +135,13 @@
   - 予約枠作成・削除・一覧取得のルーティングを定義
   - TimeSlotsControllerを作成
   - 予約枠作成アクションを実装（FP権限必須）
+    - アクション内で`authenticate_request!`を呼び出す
+    - アクション内で`authorize_financial_planner!`を呼び出す
   - 予約枠一覧取得アクションを実装（FPフィルタリング、予約状態フィルタリング）
+    - アクション内で`authenticate_request!`を呼び出す
   - 予約枠削除アクションを実装（予約済み枠の削除防止）
+    - アクション内で`authenticate_request!`を呼び出す
+    - アクション内で`authorize_financial_planner!`を呼び出す
   - バリデーションエラー・競合エラーのハンドリングを実装
   - _Requirements: 2.1, 2.6, 2.7, 2.8, 3.1, 4.3, 4.5_
 
@@ -179,8 +190,11 @@
   - 予約作成・詳細取得・一覧取得のルーティングを定義
   - ReservationsControllerを作成
   - 予約作成アクションを実装（ユースケース呼び出し）
+    - アクション内で`authenticate_request!`を呼び出す
   - 予約一覧取得アクションを実装（ユーザーフィルタリング、FPフィルタリング）
+    - アクション内で`authenticate_request!`を呼び出す
   - 予約詳細取得アクションを実装
+    - アクション内で`authenticate_request!`を呼び出す
   - エラーハンドリング（404、409、422）を実装
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.3, 4.4, 4.5_
 
