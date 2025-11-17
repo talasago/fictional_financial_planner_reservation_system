@@ -30,8 +30,8 @@
   - _Requirements: 1.3, 1.4, 1.5_
 
 
-- [ ] 1.4 Authenticatable Concernを実装する
-- [ ] 1.4.1 Authenticatable Concern実装
+- [x] 1.4 Authenticatable Concernを実装する
+- [x] 1.4.1 Authenticatable Concern実装
   - Controller Concern（`app/controllers/concerns/authenticatable.rb`）を作成
   - `authenticate_request!`メソッドを実装（public）
     - HTTPヘッダーからトークンを抽出
@@ -41,7 +41,9 @@
   - `current_user`をattr_readerで定義
   - `extract_token_from_header`メソッドを実装（private）
   - `AuthenticationError`例外クラスを定義
+  - `AuthorizationError`例外クラスを定義
   - `rescue_from AuthenticationError`でエラーハンドリング
+  - `rescue_from AuthorizationError`でエラーハンドリング
   - _Requirements: 1.3, 1.5_
 
 
