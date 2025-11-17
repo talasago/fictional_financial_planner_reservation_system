@@ -47,8 +47,8 @@
   - _Requirements: 1.3, 1.5_
 
 
-- [ ] 1.5 ApplicationControllerにAuthenticatable Concernを統合する
-- [ ] 1.5.1 ApplicationController実装
+- [x] 1.5 ApplicationControllerにAuthenticatable Concernを統合する
+- [x] 1.5.1 ApplicationController実装
   - `include Authenticatable`を追加
   - before_actionは使用しない（各アクションで明示的に呼び出す）
   - _Requirements: 1.5_
