@@ -7,8 +7,6 @@ Rails.application.routes.draw do
 
   # API routes
   namespace :api do
+    resources :users, only: [ :create ]
   end
-
-  # Defines the root path route ("/")
-  # root "posts#index"
 end
