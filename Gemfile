@@ -53,6 +53,9 @@ group :development, :test do
   # RSpec testing framework [https://rspec.info/]
   gem "rspec-rails", "~> 7.1"
 
+  # Parameterized testing for RSpec [https://github.com/tomykaira/rspec-parameterized]
+  gem "rspec-parameterized"
+
   # Test data generation [https://github.com/thoughtbot/factory_bot_rails]
   gem "factory_bot_rails"
 
