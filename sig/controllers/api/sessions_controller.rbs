@@ -1,0 +1,12 @@
+# frozen_string_literal: true
+
+module Api
+  class SessionsController < ApplicationController
+    def create: () -> void
+
+    private
+
+    def generate_token: (User user) -> String
+    def user_response: (User user) -> Hash[Symbol, (Integer | String)]
+  end
+end
