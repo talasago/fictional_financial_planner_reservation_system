@@ -17,6 +17,19 @@ module Api
       render json: { error: e.message }, status: :bad_request
     end
 
+    # GET /api/users/me
+    def me
+      authenticate_request!
+      render json: current_user, status: :ok
+    end
+
+    # GET /api/users/financial_planners
+    def financial_planners
+      authenticate_request!
+      fps = User.financial_planners
+      render json: fps, status: :ok
+    end
+
     private
 
     def user_params
