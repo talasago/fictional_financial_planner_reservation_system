@@ -7,8 +7,10 @@ Rails.application.routes.draw do
 
   # API routes
   namespace :api do
+    resources :users, only: [ :create ] do
+      get :me, on: :collection
+      get :financial_planners, on: :collection
+    end
+    resources :sessions, only: [ :create ]
   end
-
-  # Defines the root path route ("/")
-  # root "posts#index"
 end

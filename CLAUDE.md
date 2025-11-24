@@ -12,54 +12,68 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### devcontainer使用方法
 ```bash
-# devcontainer内でコマンドを実行（サービス名: app）
-docker compose -f .devcontainer/docker-compose.yml exec app [コマンド]
+# コンテナ名を動的に取得して変数に格納（推奨）
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+
+# 変数を使ってコマンドを実行
+docker exec $CONTAINER [コマンド]
 
 # 例: bundle install
-docker compose -f .devcontainer/docker-compose.yml exec app bundle install
+docker exec $CONTAINER bundle install
 
 # 例: テスト実行
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec
+docker exec $CONTAINER bundle exec rspec
 
-# 例: Railsコンソール
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails console
+# 例: Railsコンソール（インタラクティブな操作には -it フラグが必要）
+docker exec -it $CONTAINER bin/rails console
+
+# サブシェルで1行で実行する方法
+docker exec $(docker ps --filter "name=devcontainer-app" --format "{{.Names}}") bundle exec rspec
+
+# 代替方法: docker composeを使用する場合
+docker compose -f .devcontainer/docker-compose.yml exec app [コマンド]
 ```
 
 ### セットアップとデータベース
 ```bash
-docker compose -f .devcontainer/docker-compose.yml exec app bundle install                     # 依存関係のインストール
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:create               # データベース作成
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply      # スキーマ適用（Ridgepoleを使用、マイグレーションは使用しない）
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:seed                 # シードデータの読み込み
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+docker exec $CONTAINER bundle install                     # 依存関係のインストール
+docker exec $CONTAINER bin/rails db:create               # データベース作成
+docker exec $CONTAINER bin/rails db:ridgepole:apply      # スキーマ適用（Ridgepoleを使用、マイグレーションは使用しない）
+docker exec $CONTAINER bin/rails db:seed                 # シードデータの読み込み
 ```
 
 ### 開発
 ```bash
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails server                  # 開発サーバー起動（ポート3000）
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec                 # テストスイート実行
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails console                 # Railsコンソールを開く
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec spec/path/to/specific_spec.rb  # 単一テストファイル実行
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rspec spec/path/to/specific_spec.rb:line_number  # 単一テスト実行
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+docker exec $CONTAINER bin/rails server                  # 開発サーバー起動（ポート3000）
+docker exec $CONTAINER bundle exec rspec                 # テストスイート実行
+docker exec -it $CONTAINER bin/rails console             # Railsコンソールを開く
+docker exec $CONTAINER bundle exec rspec spec/path/to/specific_spec.rb  # 単一テストファイル実行
+docker exec $CONTAINER bundle exec rspec spec/path/to/specific_spec.rb:line_number  # 単一テスト実行
 ```
 
 ### コード品質
 ```bash
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rubocop                       # コードスタイルチェック（Rails Omakase）
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rubocop -a                    # スタイル問題の自動修正
-docker compose -f .devcontainer/docker-compose.yml exec app bin/brakeman                      # セキュリティ脆弱性スキャン
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+docker exec $CONTAINER bin/rubocop                       # コードスタイルチェック（Rails Omakase）
+docker exec $CONTAINER bin/rubocop -a                    # スタイル問題の自動修正
+docker exec $CONTAINER bin/brakeman                      # セキュリティ脆弱性スキャン
 ```
 
 ### 型チェック（RBS/Steep）
 ```bash
-docker compose -f .devcontainer/docker-compose.yml exec app bin/typecheck                     # 型チェック実行
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec rbs collection list   # インストール済み型定義ライブラリの確認
-docker compose -f .devcontainer/docker-compose.yml exec app bundle exec steep check           # Steepによる型チェック（詳細）
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+docker exec $CONTAINER bin/typecheck                     # 型チェック実行
+docker exec $CONTAINER bundle exec rbs collection list   # インストール済み型定義ライブラリの確認
+docker exec $CONTAINER bundle exec steep check           # Steepによる型チェック（詳細）
 ```
 
 ### データベーススキーマ管理
 ```bash
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply --dry-run  # スキーマ変更のプレビュー
-docker compose -f .devcontainer/docker-compose.yml exec app bin/rails db:ridgepole:apply            # スキーマ変更の適用
+CONTAINER=$(docker ps --filter "name=devcontainer-app" --format "{{.Names}}")
+docker exec $CONTAINER bin/rails db:ridgepole:apply --dry-run  # スキーマ変更のプレビュー
+docker exec $CONTAINER bin/rails db:ridgepole:apply            # スキーマ変更の適用
 ```
 
 ## アーキテクチャ
@@ -126,6 +140,7 @@ end
   - FactoryBot: テストデータの生成
   - Faker: ダミーデータの生成
   - Shoulda Matchers: モデルのバリデーションやアソシエーションテスト用マッチャー
+詳細なルールは[spec/CLAUDE.md](spec/CLAUDE.md)を参照。
 
 ## 環境設定管理
 
@@ -211,7 +226,7 @@ end
   - コントローラー: `sig/controllers/`
   - その他: ソースと同じディレクトリ構造
 - **更新タイミング**: クラス/メソッド変更時は同時に型定義を更新
-- **型チェック**: コミット前に`docker compose exec web bin/typecheck`を実行
+- **型チェック**: コミット前に`docker exec $(docker ps --filter "name=devcontainer-app" --format "{{.Names}}") bin/typecheck`を実行
 - **CI/CD**: 型チェックをCIパイプラインに組み込み（推奨）
 
 ## 技術スタック

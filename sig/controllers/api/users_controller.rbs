@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+module Api
+  class UsersController < ApplicationController
+    # POST /api/users - ユーザー登録
+    def create: () -> void
+
+    # GET /api/users/me - 現在のユーザー情報取得
+    def me: () -> void
+
+    # GET /api/users/financial_planners - FP一覧取得
+    def financial_planners: () -> void
+
+    private
+
+    def user_params: () -> ActionController::Parameters
+  end
+end

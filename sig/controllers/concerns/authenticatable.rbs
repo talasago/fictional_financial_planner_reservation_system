@@ -1,0 +1,24 @@
+# frozen_string_literal: true
+
+module Authenticatable
+  class AuthenticationError < StandardError
+  end
+
+  class AuthorizationError < StandardError
+  end
+
+  attr_reader current_user: User?
+
+  def authenticate_request!: () -> void
+
+  def authorize_financial_planner!: () -> void
+
+  private
+
+  def extract_token_from_header: () -> String?
+
+  def decode_token: (String token) -> Hash[String, Integer | String]
+
+  # ActionController由来のメソッド（Concernがincludeされた先のクラスが提供）
+  def request: () -> untyped
+end

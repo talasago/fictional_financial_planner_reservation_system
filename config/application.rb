@@ -16,6 +16,12 @@ module Workspace
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # カスタムモジュール配下のディレクトリをZeitwerkの管理から除外
+    # これらのディレクトリは config/initializers/custom_autoload.rb で手動ロード
+    %w[app/infrastructure app/use_cases].each do |path|
+      Rails.autoloaders.main.ignore(Rails.root.join(path))
+    end
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files
@@ -28,5 +34,9 @@ module Workspace
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    if Rails.env = "test"
+      Rails.application.config.hosts << "www.example.com"
+    end
   end
 end
