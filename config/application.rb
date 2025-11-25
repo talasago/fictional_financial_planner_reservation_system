@@ -18,7 +18,7 @@ module Workspace
 
     # カスタムモジュール配下のディレクトリをZeitwerkの管理から除外
     # これらのディレクトリは config/initializers/custom_autoload.rb で手動ロード
-    %w[app/infrastructure app/use_cases].each do |path|
+    %w[app/infrastructure app/use_cases app/domain].each do |path|
       Rails.autoloaders.main.ignore(Rails.root.join(path))
     end
 

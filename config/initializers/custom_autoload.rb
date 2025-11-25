@@ -9,6 +9,7 @@
 CUSTOM_AUTOLOAD_PATHS = %w[
   app/infrastructure
   app/use_cases
+  app/domain
 ].freeze
 
 CUSTOM_AUTOLOAD_PATHS.each do |path|
