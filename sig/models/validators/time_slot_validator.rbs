@@ -1,0 +1,5 @@
+# frozen_string_literal: true
+
+class TimeSlotValidator < ActiveModel::Validator
+  def validate: (TimeSlot record) -> void
+end
