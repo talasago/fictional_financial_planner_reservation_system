@@ -15,6 +15,8 @@ class TimeSlot < ApplicationRecord
   end
 
   def start_time_must_be_valid_business_hours
+    # Railsのバリデーションは全て実行されるため、presenceバリデーションが失敗しても
+    # このカスタムバリデーションは実行される。nilチェックが必要。
     return if start_time.blank?
 
     unless Domain::ValueObjects::BusinessHours.valid_time?(start_time)
