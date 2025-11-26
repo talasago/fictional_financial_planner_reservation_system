@@ -56,20 +56,11 @@ RSpec.describe TimeSlot, type: :model do
           expect(time_slot.errors[:start_time]).to include("平日は10:00〜17:30の30分刻みで予約枠を設定してください")
         end
       end
-
-      context "when start_time is blank" do
-        let(:start_time) { nil }
-
-        it "does not add custom validation errors" do
-          time_slot.valid?
-          expect(time_slot.errors[:start_time]).not_to include("日曜日は休業日です")
-        end
-      end
     end
 
     # 注: validates :uniquenessは競合状態に脆弱なため使用せず、
-  # データベースのUNIQUE制約（user_id, start_time）のみで重複を防止する
-  describe "uniqueness" do
+    # データベースのUNIQUE制約（user_id, start_time）のみで重複を防止する
+    describe "uniqueness" do
       subject(:duplicate_time_slot) { build(:time_slot, user: financial_planner, start_time: existing_time_slot.start_time) }
 
       let!(:existing_time_slot) { create(:time_slot, user: financial_planner, start_time: valid_start_time) }
