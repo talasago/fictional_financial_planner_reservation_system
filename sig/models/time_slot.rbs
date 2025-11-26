@@ -5,4 +5,8 @@ class TimeSlot < ApplicationRecord
 
   def user: () -> User
   def reservation: () -> Reservation?
+
+  private
+
+  def user_must_be_financial_planner: () -> void
 end
