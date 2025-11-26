@@ -59,12 +59,8 @@ graph TB
 
             subgraph "Aggregates & Entities"
                 U[User<br/>role: customer/financial_planner]
-                TS[TimeSlot]
+                TS[TimeSlot<br/>営業時間バリデーション含む]
                 R[Reservation<br/>集約ルート]
-            end
-
-            subgraph "Validators (models/validators)"
-                TSV[TimeSlotValidator]
             end
         end
     end
@@ -87,8 +83,7 @@ graph TB
     UC --> U
     TSC --> TS
 
-    TSV --> BH
-    TS --> TSV
+    TS --> BH
     R --> TS
     R --> U
     TS --> U
@@ -109,10 +104,9 @@ graph TB
 
 **ドメイン層（Domain Layer）：**
 - `User`モデル（role: customer/financial_planner）
-- `TimeSlot`モデル（FPの予約枠）
+- `TimeSlot`モデル（FPの予約枠、営業時間バリデーション含む）
 - `Reservation`モデル（集約ルート）
-- `Domain::ValueObjects::BusinessHours`（営業時間判定）
-- `TimeSlotValidator`（カスタムバリデーター）
+- `Domain::ValueObjects::BusinessHours`（営業時間判定ロジック）
 
 **アプリケーション層（Application Layer）：**
 - `UseCases::ApplicationServices::Reservations::CreateReservation`（予約作成サービス）
@@ -148,12 +142,10 @@ app/
 ├── domain/                         # ドメイン層
 │   └── value_objects/
 │       └── business_hours.rb
-└── models/                         # ドメイン層（集約ルート、エンティティ、バリデーション）
+└── models/                         # ドメイン層（集約ルート、エンティティ）
     ├── user.rb
     ├── time_slot.rb
-    ├── reservation.rb
-    └── validators/
-        └── time_slot_validator.rb
+    └── reservation.rb
 ```
 
 **各層の責任：**
@@ -181,15 +173,18 @@ app/
 
 **理由：** ステートレス、CORS問題なし、SPA対応が容易
 
-### 決定2: カスタムバリデーターによる営業時間検証
+### 決定2: バリューオブジェクトによる営業時間検証
 
-`TimeSlotValidator`クラスで営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）を検証。
+`TimeSlot`モデル内で`validate`メソッドを使用し、営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）を検証。
 
 **実装：**
-- `app/models/validators/time_slot_validator.rb`
+- `TimeSlot`モデル内で`validate :start_time_must_be_valid_business_hours`を定義
 - `Domain::ValueObjects::BusinessHours`に営業時間判定ロジックを委譲
 
-**理由：** 複雑なルールをモデルから分離、テストが容易、再利用可能
+**理由：**
+- 複雑なビジネスルールは`BusinessHours`バリューオブジェクトで一元管理
+- `TimeSlot`でのみ使用されるため、カスタムバリデータクラスは不要
+- Railsの標準的なバリデーションパターンに従い、シンプルさを保つ
 
 ### 決定3: 悲観的ロックによる予約競合防止
 
@@ -471,7 +466,7 @@ GET    /api/financial_planners/:fp_id/available_slots # FPの空き枠一覧
 
 **TimeSlot：**
 - バリデーション（start_time必須、未来、営業時間、重複なし）
-- カスタムバリデーター（TimeSlotValidator）
+- 営業時間検証（平日10:00-17:30、土曜11:00-14:30、30分刻み）
 
 **Reservation：**
 - バリデーション（user, time_slot必須、予約枠未予約）

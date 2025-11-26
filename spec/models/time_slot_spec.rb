@@ -9,7 +9,6 @@ RSpec.describe TimeSlot, type: :model do
     xit { should have_one(:reservation) }
   end
 
-  # review: カスタムバリデータのテストはほかで実施できているためここでは省略することも検討
   describe "validations" do
     let(:financial_planner) { create(:user, :financial_planner) }
     let(:valid_start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0) }
