@@ -12,9 +12,7 @@ module Api
       time_slot = current_user.time_slots.build(time_slot_params)
       # steep:ignore:end
 
-      # review: save失敗時にDB接続エラーがある。それを考えると、valid?を呼び出してからsaveするほうが良さそう。
       if time_slot.save
-        # review: postの時にボディを返す必要があるか？201のときにHTTP標準だとボディは任意。
         render json: { time_slot: time_slot_response(time_slot) }, status: :created
       else
         render json: { errors: time_slot.errors.full_messages }, status: :unprocessable_entity
@@ -25,18 +23,12 @@ module Api
       authenticate_request!
 
       time_slots = TimeSlot.all
+                     .then { |scope| params[:financial_planner_id].present? ? scope.where(user_id: params[:financial_planner_id]) : scope }
+                     .then { |scope| params[:is_reserved].present? ? scope.where(reserved: params[:is_reserved] == "true") : scope }
+                     .order(:start_time)
 
-      if params[:financial_planner_id].present?
-        time_slots = time_slots.where(user_id: params[:financial_planner_id])
-      end
-
-      if params[:reserved].present?
-        time_slots = time_slots.where(reserved: params[:reserved] == "true")
-      end
-
-      time_slots = time_slots.order(:start_time)
-
-      render json: { time_slots: time_slots.map { |slot| time_slot_response(slot) } }, status: :ok
+      render json: { time_slots: time_slots.map(&method(:time_slot_response)) }, status: :ok
+      # render json: { time_slots: time_slots.map { |slot| time_slot_response(slot) } }, status: :ok と同じ
     end
 
     def destroy
@@ -77,7 +69,7 @@ module Api
         id: time_slot.id,
         financial_planner_id: time_slot.user_id,
         start_time: time_slot.start_time.iso8601,
-        reserved: time_slot.reserved,
+        is_reserved: time_slot.reserved,
         created_at: time_slot.created_at.iso8601,
         updated_at: time_slot.updated_at.iso8601
       }

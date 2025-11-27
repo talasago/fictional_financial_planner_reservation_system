@@ -41,7 +41,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
 
           expect(time_slot["id"]).to be_a(Integer)
           expect(time_slot["financial_planner_id"]).to eq(fp_user.id)
-          expect(time_slot["reserved"]).to eq(false)
+          expect(time_slot["is_reserved"]).to eq(false)
 
           expect { Time.iso8601(time_slot["start_time"]) }.not_to raise_error
           expect { Time.iso8601(time_slot["created_at"]) }.not_to raise_error
@@ -100,7 +100,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
             expect(slot["id"]).to be_a(Integer)
             expect(slot["financial_planner_id"]).to be_a(Integer)
             expect(slot["start_time"]).to be_a(String)
-            expect(slot["reserved"]).to be_in([ true, false ])
+            expect(slot["is_reserved"]).to be_in([ true, false ])
             expect(slot["created_at"]).to be_a(String)
             expect(slot["updated_at"]).to be_a(String)
           end
@@ -137,7 +137,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
       end
 
       context "when filtering by available only" do
-        let(:params) { { reserved: false } }
+        let(:params) { { is_reserved: false } }
 
         it "should return only unreserved slots", :aggregate_failures do
           subject
@@ -145,14 +145,14 @@ RSpec.describe "Api::TimeSlots", type: :request do
           expect(response).to have_http_status(:ok)
           json = response.parsed_body
           expect(json["time_slots"].size).to eq(3)
-          expect(json["time_slots"].all? { |s| s["reserved"] == false }).to be true
+          expect(json["time_slots"].all? { |s| s["is_reserved"] == false }).to be true
         end
 
         it_behaves_like "returns time slots with valid structure"
       end
 
       context "when filtering by both financial_planner_id and available" do
-        let(:params) { { financial_planner_id: fp_user.id, reserved: false } }
+        let(:params) { { financial_planner_id: fp_user.id, is_reserved: false } }
 
         it "should return slots matching both conditions", :aggregate_failures do
           subject
@@ -161,7 +161,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
           json = response.parsed_body
           expect(json["time_slots"].size).to eq(2)
           expect(json["time_slots"].all? { |s| s["financial_planner_id"] == fp_user.id }).to be true
-          expect(json["time_slots"].all? { |s| s["reserved"] == false }).to be true
+          expect(json["time_slots"].all? { |s| s["is_reserved"] == false }).to be true
         end
 
         it_behaves_like "returns time slots with valid structure"
