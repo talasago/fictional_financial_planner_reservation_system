@@ -1,7 +1,10 @@
 class TimeSlot < ApplicationRecord
+  attr_accessor id: Integer
   attr_accessor user_id: Integer
   attr_accessor start_time: Time
   attr_accessor reserved: bool
+  attr_accessor created_at: Time
+  attr_accessor updated_at: Time
 
   def user: () -> User
   def reservation: () -> Reservation?

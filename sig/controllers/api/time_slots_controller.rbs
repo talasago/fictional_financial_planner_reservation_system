@@ -1,0 +1,12 @@
+module Api
+  class TimeSlotsController < ApplicationController
+    def create: () -> void
+    def index: () -> void
+    def destroy: () -> void
+
+    private
+
+    def time_slot_params: () -> ActionController::Parameters
+    def time_slot_response: (TimeSlot) -> Hash[Symbol, untyped]
+  end
+end

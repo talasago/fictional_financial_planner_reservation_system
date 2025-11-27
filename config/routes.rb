@@ -12,5 +12,6 @@ Rails.application.routes.draw do
       get :financial_planners, on: :collection
     end
     resources :sessions, only: [ :create ]
+    resources :time_slots, only: [ :create, :index, :destroy ]
   end
 end

@@ -5,6 +5,9 @@ class User < ApplicationRecord
   def customer?: () -> bool
   def financial_planner?: () -> bool
 
+  # Associations
+  def time_slots: () -> _ActiveRecord_Relation[TimeSlot, Integer]
+
   # ActiveRecord query interface
   # where accepts specific conditions for User model columns
   def self.where: (role: Symbol | Integer) -> _ActiveRecord_Relation[User, Integer]
