@@ -21,7 +21,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
     let(:valid_params) do
       {
         time_slot: {
-          start_time: 1.week.from_now.change(hour: 10, min: 0).iso8601
+          start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0).iso8601
         }
       }
     end
@@ -78,11 +78,11 @@ RSpec.describe "Api::TimeSlots", type: :request do
     let(:params) { {} }
     let!(:other_fp) { create(:user, :financial_planner, name: "鈴木FP") }
 
-    let!(:fp_slot1) { create(:time_slot, user: fp_user, start_time: 1.week.from_now.change(hour: 10, min: 0)) }
-    let!(:fp_slot2) { create(:time_slot, user: fp_user, start_time: 1.week.from_now.change(hour: 10, min: 30)) }
-    let!(:fp_slot3_reserved) { create(:time_slot, :reserved, user: fp_user, start_time: 1.week.from_now.change(hour: 11, min: 0)) }
-    let!(:other_fp_slot1) { create(:time_slot, user: other_fp, start_time: 1.week.from_now.change(hour: 14, min: 0)) }
-    let!(:other_fp_slot2_reserved) { create(:time_slot, :reserved, user: other_fp, start_time: 1.week.from_now.change(hour: 14, min: 30)) }
+    let!(:fp_slot1) { create(:time_slot, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0)) }
+    let!(:fp_slot2) { create(:time_slot, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 30)) }
+    let!(:fp_slot3_reserved) { create(:time_slot, :reserved, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 11, min: 0)) }
+    let!(:other_fp_slot1) { create(:time_slot, user: other_fp, start_time: next_valid_weekday(weeks_ahead: 1, hour: 14, min: 0)) }
+    let!(:other_fp_slot2_reserved) { create(:time_slot, :reserved, user: other_fp, start_time: next_valid_weekday(weeks_ahead: 1, hour: 14, min: 30)) }
 
     it_behaves_like "requires authentication"
 
@@ -209,7 +209,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
     subject { delete "/api/time_slots/#{time_slot.id}", headers: headers }
 
     let(:other_fp) { create(:user, :financial_planner, name: "佐藤FP") }
-    let!(:time_slot) { create(:time_slot, user: fp_user, start_time: 1.week.from_now.change(hour: 10, min: 0)) }
+    let!(:time_slot) { create(:time_slot, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0)) }
 
     it_behaves_like "requires authentication"
 
@@ -217,7 +217,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
       let(:headers) { { "Authorization" => "Bearer #{fp_token}" } }
 
       context "when time slot is not reserved" do
-        let!(:time_slot) { create(:time_slot, user: fp_user, start_time: 1.week.from_now.change(hour: 10, min: 0)) }
+        let!(:time_slot) { create(:time_slot, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0)) }
 
         it "should delete the time slot and return 204", :aggregate_failures do
           expect { subject }.to change(TimeSlot, :count).by(-1)
@@ -227,7 +227,7 @@ RSpec.describe "Api::TimeSlots", type: :request do
       end
 
       context "when time slot is already reserved" do
-        let!(:time_slot) { create(:time_slot, :reserved, user: fp_user, start_time: 1.week.from_now.change(hour: 10, min: 0)) }
+        let!(:time_slot) { create(:time_slot, :reserved, user: fp_user, start_time: next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0)) }
 
         it "should return 409 with error message", :aggregate_failures do
           expect { subject }.not_to change(TimeSlot, :count)
@@ -240,6 +240,20 @@ RSpec.describe "Api::TimeSlots", type: :request do
 
       context "when time slot belongs to another FP" do
         let!(:time_slot) { create(:time_slot, user: other_fp) }
+
+        it "should return 404 with error message", :aggregate_failures do
+          expect { subject }.not_to change(TimeSlot, :count)
+          expect(response).to have_http_status(:not_found)
+
+          json = response.parsed_body
+          expect(json["error"]).to eq("予約枠が見つかりません")
+        end
+      end
+
+      context "when time slot does not exist" do
+        subject { delete "/api/time_slots/999999", headers: headers }
+
+        let(:headers) { { "Authorization" => "Bearer #{fp_token}" } }
 
         it "should return 404 with error message", :aggregate_failures do
           expect { subject }.not_to change(TimeSlot, :count)
