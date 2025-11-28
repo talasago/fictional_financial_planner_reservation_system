@@ -36,6 +36,25 @@ RSpec.describe TimeSlot, type: :model do
       end
     end
 
+    describe "#start_time (未来日付バリデーション)" do
+      subject(:time_slot) { build(:time_slot, user: financial_planner, start_time: start_time) }
+
+      context "when start_time is in the past" do
+        let(:start_time) { 1.day.ago.change(hour: 10, min: 0, sec: 0) }
+
+        it "is invalid with appropriate error message" do
+          expect(time_slot).not_to be_valid
+          expect(time_slot.errors[:start_time]).to eq([ "開始時刻は未来の日時を指定してください" ])
+        end
+      end
+
+      context "when start_time is in the future" do
+        let(:start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0) }
+
+        it { should be_valid }
+      end
+    end
+
     describe "#start_time (営業時間バリデーション)" do
       subject(:time_slot) { build(:time_slot, user: financial_planner, start_time: start_time) }
 

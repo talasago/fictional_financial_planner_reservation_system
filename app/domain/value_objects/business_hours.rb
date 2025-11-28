@@ -40,6 +40,14 @@ module Domain
         end
       end
 
+      def self.future?(time)
+        time > Time.current
+      end
+
+      def self.build_past_time_message
+        "開始時刻は未来の日時を指定してください"
+      end
+
       # private相当のクラスメソッド
 
       def self.weekday?(time)

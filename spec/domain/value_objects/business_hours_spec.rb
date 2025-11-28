@@ -73,4 +73,28 @@ RSpec.describe Domain::ValueObjects::BusinessHours do
       end
     end
   end
+
+  describe ".future?" do
+    subject { described_class.future?(time) }
+
+    where(:case_name, :time, :expected) do
+      [
+        [ "未来の日時", 1.day.from_now, true ],
+        [ "現在の日時", Time.current, false ],
+        [ "過去の日時", 1.day.ago, false ]
+      ]
+    end
+
+    with_them do
+      it { is_expected.to be expected }
+    end
+  end
+
+  describe ".build_past_time_message" do
+    subject { described_class.build_past_time_message }
+
+    it "should be return error message" do
+      expect(subject).to eq("開始時刻は未来の日時を指定してください")
+    end
+  end
 end

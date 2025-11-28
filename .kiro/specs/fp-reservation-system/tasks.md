@@ -158,8 +158,8 @@
   - 削除後に一覧から消えていることを検証
   - _Requirements: 2.6, 2.7, 2.8_
 
-- [ ] 2.7 予約枠の未来日付バリデーションを実装する
-- [ ] 2.7.1 未来日付バリデーション実装
+- [x] 2.7 予約枠の未来日付バリデーションを実装する
+- [x] 2.7.1 未来日付バリデーション実装
   - `Domain::ValueObjects::BusinessHours`に`future?(time)`メソッドを追加
   - `Domain::ValueObjects::BusinessHours`に`build_past_time_message`メソッドを追加
   - `TimeSlot`モデルに`start_time_must_be_future`カスタムバリデーションを追加

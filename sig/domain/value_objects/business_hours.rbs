@@ -18,6 +18,10 @@ module Domain
 
       def self.build_invalid_time_message: (Time | ActiveSupport::TimeWithZone time) -> String
 
+      def self.future?: (Time | ActiveSupport::TimeWithZone time) -> bool
+
+      def self.build_past_time_message: () -> String
+
       private
 
       def self.weekday?: (Time | ActiveSupport::TimeWithZone time) -> bool

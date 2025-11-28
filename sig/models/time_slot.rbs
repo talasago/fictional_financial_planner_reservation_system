@@ -12,5 +12,6 @@ class TimeSlot < ApplicationRecord
   private
 
   def user_must_be_financial_planner: () -> void
+  def start_time_must_be_future: () -> void
   def start_time_must_be_valid_business_hours: () -> void
 end
