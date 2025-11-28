@@ -19,6 +19,11 @@
 - `subject`を使用して、わかりやすくSUT（System Under Test）を表す
   - `subject`はAAAパターンの`Act`部分に相当できる
   - `subject` は 各`describe`の下にメソッドごとに定義する
+  - **統合テスト（フロー形式）の例外**: `:aggregate_failures`を使用する複数ステップのフローテストでは`subject`を省略可
+    - 例: ユーザー登録→ログイン→API呼び出しの一連のフロー
+    - 各ステップでHTTPメソッドが異なるため、単一の`subject`で表現できない
+    - 代わりに、各ステップをコメントで明示し、可読性を確保する
+    - 参考: `spec/requests/api/user_authentication_flow_spec.rb`
 
 #### Shoulda Matchersの使用
 - **モデルテストでは可能な限りShouda Matchersを使用する**

@@ -122,11 +122,6 @@ end
 - **命名**: 単数形キャメルケース（例: `TmpMessage`）
 - **テーブル命名**: 複数形スネークケース（例: `tmp_messages`）
 
-### バックグラウンドジョブ
-- **ベースクラス**: `ApplicationJob < ActiveJob::Base`
-- **配置**: `app/jobs/`
-- **キューバックエンド**: Solid Queue（データベースバックド）
-
 ### ルーティング
 - APIルートは`/api`配下に名前空間化
 - ヘルスチェックエンドポイントは`/up`（アプリが正常な場合200を返す）
@@ -211,7 +206,6 @@ end
 
 ### セキュリティ
 - デプロイ前にBrakemanセキュリティスキャンを実行
-- CI/CDでのすべてのセキュリティ警告をレビュー
 
 ### ファイル命名
 - モデル: `snake_case.rb`（例: `tmp_message.rb`）
@@ -228,13 +222,4 @@ end
 - **更新タイミング**: クラス/メソッド変更時は同時に型定義を更新
 - **型チェック**: コミット前に`docker exec $(docker ps --filter "name=devcontainer-app" --format "{{.Names}}") bin/typecheck`を実行
 - **CI/CD**: 型チェックをCIパイプラインに組み込み（推奨）
-
-## 技術スタック
-
-- **Ruby**: 3.4.6
-- **Rails**: 8.0.3（APIモード）
-- **データベース**: MySQL 8+（Ridgepoleで管理）
-- **Webサーバー**: Puma
-- **コンテナ化**: Docker
-- **オーケストレーション**: Kamal
-- **型システム**: RBS + Steep（静的型チェック）
+- rbsに@returnsや@paramタグは不要。型注釈のみ記述

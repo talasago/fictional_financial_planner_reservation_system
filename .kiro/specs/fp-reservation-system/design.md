@@ -59,12 +59,8 @@ graph TB
 
             subgraph "Aggregates & Entities"
                 U[User<br/>role: customer/financial_planner]
-                TS[TimeSlot]
+                TS[TimeSlot<br/>営業時間バリデーション含む]
                 R[Reservation<br/>集約ルート]
-            end
-
-            subgraph "Validators (models/validators)"
-                TSV[TimeSlotValidator]
             end
         end
     end
@@ -87,8 +83,7 @@ graph TB
     UC --> U
     TSC --> TS
 
-    TSV --> BH
-    TS --> TSV
+    TS --> BH
     R --> TS
     R --> U
     TS --> U
@@ -109,10 +104,9 @@ graph TB
 
 **ドメイン層（Domain Layer）：**
 - `User`モデル（role: customer/financial_planner）
-- `TimeSlot`モデル（FPの予約枠）
+- `TimeSlot`モデル（FPの予約枠、営業時間バリデーション含む）
 - `Reservation`モデル（集約ルート）
-- `Domain::ValueObjects::BusinessHours`（営業時間判定）
-- `TimeSlotValidator`（カスタムバリデーター）
+- `Domain::ValueObjects::BusinessHours`（営業時間判定ロジック）
 
 **アプリケーション層（Application Layer）：**
 - `UseCases::ApplicationServices::Reservations::CreateReservation`（予約作成サービス）
@@ -148,12 +142,10 @@ app/
 ├── domain/                         # ドメイン層
 │   └── value_objects/
 │       └── business_hours.rb
-└── models/                         # ドメイン層（集約ルート、エンティティ、バリデーション）
+└── models/                         # ドメイン層（集約ルート、エンティティ）
     ├── user.rb
     ├── time_slot.rb
-    ├── reservation.rb
-    └── validators/
-        └── time_slot_validator.rb
+    └── reservation.rb
 ```
 
 **各層の責任：**
@@ -181,15 +173,21 @@ app/
 
 **理由：** ステートレス、CORS問題なし、SPA対応が容易
 
-### 決定2: カスタムバリデーターによる営業時間検証
+### 決定2: バリューオブジェクトによる営業時間検証
 
-`TimeSlotValidator`クラスで営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）を検証。
+`TimeSlot`モデル内で`validate`メソッドを使用し、営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）と未来日付チェックを検証。
 
 **実装：**
-- `app/models/validators/time_slot_validator.rb`
-- `Domain::ValueObjects::BusinessHours`に営業時間判定ロジックを委譲
+- `TimeSlot`モデル内で以下のバリデーションを定義：
+  - `validate :start_time_must_be_future` - 未来日付検証
+  - `validate :start_time_must_be_valid_business_hours` - 営業時間検証
+- `Domain::ValueObjects::BusinessHours`にすべての判定ロジックを委譲
 
-**理由：** 複雑なルールをモデルから分離、テストが容易、再利用可能
+**理由：**
+- 複雑なビジネスルールは`BusinessHours`バリューオブジェクトで一元管理
+- 未来日付チェックは営業時間チェックより前に実行する（早期リターン）
+- `TimeSlot`でのみ使用されるため、カスタムバリデータクラスは不要
+- Railsの標準的なバリデーションパターンに従い、シンプルさを保つ
 
 ### 決定3: 悲観的ロックによる予約競合防止
 
@@ -292,10 +290,11 @@ end
 ### ビジネスルール
 
 1. **営業時間：** 平日10:00-17:30、土曜11:00-14:30、日曜休業、30分刻み
-2. **予約枠の一意性：** 同じFPの同じ時刻に複数の枠は不可
-3. **予約の排他性：** 1つの枠に1つの予約のみ
-4. **状態整合性：** `reserved: true` ⇔ `reservation`が存在
-5. **削除制約：** 予約済みの枠は削除不可
+2. **未来日付：** 予約枠の開始時刻は現在時刻より未来である必要がある
+3. **予約枠の一意性：** 同じFPの同じ時刻に複数の枠は不可
+4. **予約の排他性：** 1つの枠に1つの予約のみ
+5. **状態整合性：** `reserved: true` ⇔ `reservation`が存在
+6. **削除制約：** 予約済みの枠は削除不可
 
 ## コンポーネントとインターフェース
 
@@ -305,6 +304,7 @@ end
 
 **インターフェース：**
 
+```ruby
 module Domain
   module ValueObjects
     class BusinessHours
@@ -316,6 +316,20 @@ module Domain
       # 営業時間・30分刻み検証
       def self.valid_time?(time)
         # 平日10:00-17:30、土曜11:00-14:30、30分刻み
+      end
+
+      # 未来日付検証
+      def self.future?(time)
+        # 現在時刻より未来かを判定
+      end
+
+      # バリデーションエラーメッセージ生成
+      def self.build_invalid_time_message(time)
+        # 営業時間外またはフォーマットエラーメッセージを生成
+      end
+
+      def self.build_past_time_message
+        # 過去日付エラーメッセージを生成
       end
     end
   end
@@ -470,8 +484,9 @@ GET    /api/financial_planners/:fp_id/available_slots # FPの空き枠一覧
 - メソッド（`customer?`, `financial_planner?`）
 
 **TimeSlot：**
-- バリデーション（start_time必須、未来、営業時間、重複なし）
-- カスタムバリデーター（TimeSlotValidator）
+- バリデーション（start_time必須、未来日付、営業時間、重複なし）
+- 未来日付検証（過去日付の場合はエラー）
+- 営業時間検証（平日10:00-17:30、土曜11:00-14:30、30分刻み）
 
 **Reservation：**
 - バリデーション（user, time_slot必須、予約枠未予約）
@@ -497,6 +512,7 @@ GET    /api/financial_planners/:fp_id/available_slots # FPの空き枠一覧
 - 営業日判定（平日true、土曜true、日曜false）
 - 営業時間判定（平日10:00-17:30、土曜11:00-14:30）
 - 30分刻み検証
+- 未来日付判定（過去の日時でfalse、未来の日時でtrue）
 
 ### コントローラーテスト（spec/requests/）
 
