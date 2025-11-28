@@ -15,7 +15,7 @@ module Api
       if time_slot.save
         render json: { time_slot: time_slot_response(time_slot) }, status: :created
       else
-        render json: { errors: time_slot.errors.full_messages }, status: :unprocessable_entity
+        render json: { errors: time_slot.errors.messages.values.flatten }, status: :unprocessable_entity
       end
     end
 
