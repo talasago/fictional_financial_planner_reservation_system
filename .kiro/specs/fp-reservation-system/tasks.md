@@ -170,8 +170,8 @@
 
 - [ ] 3. 予約管理機能を実装する
 
-- [ ] 3.1 予約のデータベーススキーマを定義する
-- [ ] 3.1.1 スキーマ定義と適用
+- [x] 3.1 予約のデータベーススキーマを定義する
+- [x] 3.1.1 スキーマ定義と適用
   - Ridgepoleで`reservations`テーブルを定義
   - カラムを定義（id, user_id, time_slot_id, timestamps）
   - 外部キー制約を設定（user_id → users.id, time_slot_id → time_slots.id）
