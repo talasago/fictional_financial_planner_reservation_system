@@ -158,6 +158,16 @@
   - 削除後に一覧から消えていることを検証
   - _Requirements: 2.6, 2.7, 2.8_
 
+- [ ] 2.7 予約枠の未来日付バリデーションを実装する
+- [ ] 2.7.1 未来日付バリデーション実装
+  - `Domain::ValueObjects::BusinessHours`に`future?(time)`メソッドを追加
+  - `Domain::ValueObjects::BusinessHours`に`build_past_time_message`メソッドを追加
+  - `TimeSlot`モデルに`start_time_must_be_future`カスタムバリデーションを追加
+  - バリデーション順序を確保（presence → future → business_hours）
+  - 過去日付での予約枠作成がHTTP 422で拒否されることをテスト
+  - エラーメッセージに「は現在時刻より未来の日時である必要があります」が含まれることをテスト
+  - _Requirements: 2.2（新規追加）, 5.3（更新）_
+
 - [ ] 3. 予約管理機能を実装する
 
 - [ ] 3.1 予約のデータベーススキーマを定義する

@@ -175,14 +175,17 @@ app/
 
 ### 決定2: バリューオブジェクトによる営業時間検証
 
-`TimeSlot`モデル内で`validate`メソッドを使用し、営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）を検証。
+`TimeSlot`モデル内で`validate`メソッドを使用し、営業時間ルール（平日10:00-17:30、土曜11:00-14:30、30分刻み）と未来日付チェックを検証。
 
 **実装：**
-- `TimeSlot`モデル内で`validate :start_time_must_be_valid_business_hours`を定義
-- `Domain::ValueObjects::BusinessHours`に営業時間判定ロジックを委譲
+- `TimeSlot`モデル内で以下のバリデーションを定義：
+  - `validate :start_time_must_be_future` - 未来日付検証
+  - `validate :start_time_must_be_valid_business_hours` - 営業時間検証
+- `Domain::ValueObjects::BusinessHours`にすべての判定ロジックを委譲
 
 **理由：**
 - 複雑なビジネスルールは`BusinessHours`バリューオブジェクトで一元管理
+- 未来日付チェックは営業時間チェックより前に実行する（早期リターン）
 - `TimeSlot`でのみ使用されるため、カスタムバリデータクラスは不要
 - Railsの標準的なバリデーションパターンに従い、シンプルさを保つ
 
@@ -287,10 +290,11 @@ end
 ### ビジネスルール
 
 1. **営業時間：** 平日10:00-17:30、土曜11:00-14:30、日曜休業、30分刻み
-2. **予約枠の一意性：** 同じFPの同じ時刻に複数の枠は不可
-3. **予約の排他性：** 1つの枠に1つの予約のみ
-4. **状態整合性：** `reserved: true` ⇔ `reservation`が存在
-5. **削除制約：** 予約済みの枠は削除不可
+2. **未来日付：** 予約枠の開始時刻は現在時刻より未来である必要がある
+3. **予約枠の一意性：** 同じFPの同じ時刻に複数の枠は不可
+4. **予約の排他性：** 1つの枠に1つの予約のみ
+5. **状態整合性：** `reserved: true` ⇔ `reservation`が存在
+6. **削除制約：** 予約済みの枠は削除不可
 
 ## コンポーネントとインターフェース
 
@@ -300,6 +304,7 @@ end
 
 **インターフェース：**
 
+```ruby
 module Domain
   module ValueObjects
     class BusinessHours
@@ -311,6 +316,20 @@ module Domain
       # 営業時間・30分刻み検証
       def self.valid_time?(time)
         # 平日10:00-17:30、土曜11:00-14:30、30分刻み
+      end
+
+      # 未来日付検証
+      def self.future?(time)
+        # 現在時刻より未来かを判定
+      end
+
+      # バリデーションエラーメッセージ生成
+      def self.build_invalid_time_message(time)
+        # 営業時間外またはフォーマットエラーメッセージを生成
+      end
+
+      def self.build_past_time_message
+        # 過去日付エラーメッセージを生成
       end
     end
   end
@@ -465,7 +484,8 @@ GET    /api/financial_planners/:fp_id/available_slots # FPの空き枠一覧
 - メソッド（`customer?`, `financial_planner?`）
 
 **TimeSlot：**
-- バリデーション（start_time必須、未来、営業時間、重複なし）
+- バリデーション（start_time必須、未来日付、営業時間、重複なし）
+- 未来日付検証（過去日付の場合はエラー）
 - 営業時間検証（平日10:00-17:30、土曜11:00-14:30、30分刻み）
 
 **Reservation：**
@@ -492,6 +512,7 @@ GET    /api/financial_planners/:fp_id/available_slots # FPの空き枠一覧
 - 営業日判定（平日true、土曜true、日曜false）
 - 営業時間判定（平日10:00-17:30、土曜11:00-14:30）
 - 30分刻み検証
+- 未来日付判定（過去の日時でfalse、未来の日時でtrue）
 
 ### コントローラーテスト（spec/requests/）
 
