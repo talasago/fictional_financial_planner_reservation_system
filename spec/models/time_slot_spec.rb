@@ -31,7 +31,7 @@ RSpec.describe TimeSlot, type: :model do
 
         it "is invalid" do
           expect(time_slot).not_to be_valid
-          expect(time_slot.errors[:user]).to include("は金融プランナーである必要があります")
+          expect(time_slot.errors[:user]).to eq([ "金融プランナーのみが予約枠を作成できます" ])
         end
       end
     end
@@ -72,7 +72,7 @@ RSpec.describe TimeSlot, type: :model do
 
         it "is invalid with appropriate error message" do
           expect(time_slot).not_to be_valid
-          expect(time_slot.errors[:start_time]).to include("平日は10:00〜17:30の30分刻みで予約枠を設定してください")
+          expect(time_slot.errors[:start_time]).to eq([ "平日は10:00〜17:30の30分刻みで予約枠を設定してください" ])
         end
       end
     end

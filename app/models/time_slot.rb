@@ -12,7 +12,7 @@ class TimeSlot < ApplicationRecord
   def user_must_be_financial_planner
     return if user.nil?
 
-    errors.add(:user, "は金融プランナーである必要があります") unless user.financial_planner?
+    errors.add(:user, "金融プランナーのみが予約枠を作成できます") unless user.financial_planner?
   end
 
   def start_time_must_be_future
