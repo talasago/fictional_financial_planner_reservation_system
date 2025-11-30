@@ -1,0 +1,9 @@
+module UseCases
+  module ApplicationServices
+    module Reservations
+      class CreateReservation
+        def self.call: (User user, Integer time_slot_id) -> Reservation
+      end
+    end
+  end
+end
