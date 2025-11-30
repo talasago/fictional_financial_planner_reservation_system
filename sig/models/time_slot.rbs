@@ -8,6 +8,7 @@ class TimeSlot < ApplicationRecord
 
   def user: () -> User
   def reservation: () -> Reservation?
+  def reserved?: () -> bool
 
   private
 
