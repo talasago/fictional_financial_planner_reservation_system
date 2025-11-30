@@ -1,7 +1,18 @@
 class Reservation < ApplicationRecord
+  class TimeSlotNotAvailableError < StandardError
+  end
+
   attr_accessor user_id: Integer
   attr_accessor time_slot_id: Integer
 
   def user: () -> User
   def time_slot: () -> TimeSlot
+
+  def self.create_with_time_slot!: (User user, TimeSlot time_slot) -> Reservation
+
+  def destroy_and_release_slot!: () -> void
+
+  private
+
+  def time_slot_must_be_available: () -> void
 end
