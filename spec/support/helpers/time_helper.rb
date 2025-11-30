@@ -11,6 +11,15 @@ module TimeHelper
 
     target_time
   end
+
+  # 過去の有効な営業日時を返す（月曜日に固定）
+  # デフォルトは1週間前の平日10:00
+  def past_valid_weekday(weeks_ago: 1, hour: 10, min: 0, sec: 0)
+    past_date = weeks_ago.weeks.ago
+    # 月曜日（wday == 1）になるように調整
+    past_date -= (past_date.wday - 1).days if past_date.wday != 1
+    past_date.change(hour: hour, min: min, sec: sec)
+  end
 end
 
 RSpec.configure do |config|
