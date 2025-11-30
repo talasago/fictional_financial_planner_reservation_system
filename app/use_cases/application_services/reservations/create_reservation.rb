@@ -2,7 +2,7 @@ module UseCases
   module ApplicationServices
     module Reservations
       class CreateReservation
-        def self.call(user, time_slot_id)
+        def self.call(user:, time_slot_id:)
           # review: ここでtransaction使って、create_with_time_slot!の中でもtransaction使うのはいいのか？
           ActiveRecord::Base.transaction do
             # 悲観的ロックで予約枠を取得

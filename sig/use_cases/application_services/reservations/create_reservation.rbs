@@ -2,7 +2,7 @@ module UseCases
   module ApplicationServices
     module Reservations
       class CreateReservation
-        def self.call: (User user, Integer time_slot_id) -> Reservation
+        def self.call: (user: User, time_slot_id: Integer) -> Reservation
       end
     end
   end

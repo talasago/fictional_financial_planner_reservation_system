@@ -6,7 +6,7 @@ RSpec.describe UseCases::ApplicationServices::Reservations::CreateReservation, t
     let(:fp) { create(:user, :financial_planner) }
     let(:time_slot) { create(:time_slot, user: fp, reserved: false) }
 
-    subject { described_class.call(user, time_slot.id) }
+    subject { described_class.call(user: user, time_slot_id: time_slot.id) }
 
     context "when successful reservation" do
       it "should apply pessimistic lock to time_slot" do
@@ -32,7 +32,7 @@ RSpec.describe UseCases::ApplicationServices::Reservations::CreateReservation, t
           threads << Thread.new do
             begin
               current_user = i == 0 ? user1 : user2
-              described_class.call(current_user, time_slot.id)
+              described_class.call(user: current_user, time_slot_id: time_slot.id)
               results << :success
             rescue Reservation::TimeSlotNotAvailableError
               results << :failure
