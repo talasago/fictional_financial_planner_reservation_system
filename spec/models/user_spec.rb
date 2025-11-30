@@ -45,9 +45,7 @@ RSpec.describe User, type: :model do
   end
 
   describe 'アソシエーション' do
-    # NOTE: これらのテストは対応するテーブルが作成されたら有効化する
-    # タスク2.1でtime_slotsテーブル、タスク3.1でreservationsテーブルが作成される予定
-    xit { should have_many(:reservations).dependent(:destroy) }
-    xit { should have_many(:time_slots).dependent(:destroy) }
+    it { should have_many(:reservations).dependent(:destroy) }
+    it { should have_many(:time_slots).dependent(:destroy) }
   end
 end
