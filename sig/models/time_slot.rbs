@@ -10,6 +10,8 @@ class TimeSlot < ApplicationRecord
   def reservation: () -> Reservation?
   def reserved?: () -> bool
 
+  def self.lock: () -> _ActiveRecord_Relation[TimeSlot, Integer]
+
   private
 
   def user_must_be_financial_planner: () -> void
