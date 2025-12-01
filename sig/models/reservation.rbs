@@ -4,6 +4,8 @@ class Reservation < ApplicationRecord
 
   attr_accessor user_id: Integer
   attr_accessor time_slot_id: Integer
+  attr_accessor created_at: Time
+  attr_accessor updated_at: Time
 
   def user: () -> User
   def time_slot: () -> TimeSlot
@@ -11,6 +13,12 @@ class Reservation < ApplicationRecord
   def self.create_with_time_slot!: (User user, TimeSlot time_slot) -> Reservation
 
   def destroy_and_release_slot!: () -> void
+
+  # Reservation-specific query methods with column-aware types
+  def self.where: (user: User | nil) -> _ActiveRecord_Relation[Reservation, Integer]
+                | (time_slot: TimeSlot) -> _ActiveRecord_Relation[Reservation, Integer]
+  def self.includes: (*Symbol | String associations) -> _ActiveRecord_Relation[Reservation, Integer]
+  def self.find_by!: (id: Integer | String) -> Reservation
 
   private
 

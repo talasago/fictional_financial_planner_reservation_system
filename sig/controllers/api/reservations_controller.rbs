@@ -1,0 +1,29 @@
+module Api
+  class ReservationsController < ApplicationController
+    class NotFoundError < StandardError
+    end
+
+    class ConflictError < StandardError
+    end
+
+    def create: () -> void
+
+    def index: () -> void
+
+    def show: () -> void
+
+    def available_slots: () -> void
+
+    private
+    # HACK: untypedになっている部分の適切な型付け
+    def reservation_response: (Reservation reservation) -> Hash[Symbol, untyped]
+
+    def time_slot_nested_response: (TimeSlot time_slot) -> Hash[Symbol, untyped]
+
+    def find_accessible_reservation: (String | Integer id) -> Reservation
+
+    def render_not_found: (StandardError exception) -> void
+
+    def render_conflict: (StandardError exception) -> void
+  end
+end
