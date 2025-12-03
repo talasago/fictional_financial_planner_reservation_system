@@ -20,6 +20,14 @@ RSpec.describe UseCases::ApplicationServices::Reservations::CreateReservation, t
       end
     end
 
+    context "when time slot does not exist" do
+      subject { described_class.call(user: user, time_slot_id: 99999) }
+
+      it "should raise NotFoundError" do
+        expect { subject }.to raise_error(described_class::NotFoundError, "指定された予約枠が見つかりません")
+      end
+    end
+
     context "when concurrent reservations attempt for same time_slot" do
       let(:user1) { create(:user) }
       let(:user2) { create(:user) }

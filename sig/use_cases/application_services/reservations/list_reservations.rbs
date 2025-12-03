@@ -1,0 +1,9 @@
+module UseCases
+  module ApplicationServices
+    module Reservations
+      class ListReservations
+        def self.call: (user: User) -> _ActiveRecord_Relation[Reservation, Integer]
+      end
+    end
+  end
+end

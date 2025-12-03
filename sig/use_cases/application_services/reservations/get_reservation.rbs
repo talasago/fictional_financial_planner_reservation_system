@@ -1,0 +1,12 @@
+module UseCases
+  module ApplicationServices
+    module Reservations
+      class GetReservation
+        class NotFoundError < StandardError
+        end
+
+        def self.call: (user: User, reservation_id: Integer) -> Reservation
+      end
+    end
+  end
+end

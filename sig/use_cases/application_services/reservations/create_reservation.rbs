@@ -2,6 +2,9 @@ module UseCases
   module ApplicationServices
     module Reservations
       class CreateReservation
+        class NotFoundError < StandardError
+        end
+
         def self.call: (user: User, time_slot_id: Integer) -> Reservation
       end
     end

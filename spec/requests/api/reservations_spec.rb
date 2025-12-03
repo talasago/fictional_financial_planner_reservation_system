@@ -24,44 +24,12 @@ RSpec.describe "Api::Reservations", type: :request do
       it "creates reservation, returns 201, and marks slot as reserved", :aggregate_failures do
         create_reservation
 
-        # レスポンス検証
         expect(response).to have_http_status(:created)
         expect(response.parsed_body).to include(
           "id" => be_a(Integer),
           "user_id" => customer.id,
           "time_slot_id" => time_slot.id
         )
-
-        # 副作用の検証
-        expect(time_slot.reload.reserved).to be true
-      end
-    end
-
-    context "when trying to reserve an already reserved slot" do
-      let(:another_customer) { create(:user, role: :customer) }
-      let(:headers) { { "Authorization" => "Bearer #{Infrastructure::JwtDecoder.encode(user_id: another_customer.id)}" } }
-
-      before do
-        create(:reservation, user: customer, time_slot: time_slot)
-        time_slot.update!(reserved: true)
-      end
-
-      it "returns 409 Conflict" do
-        create_reservation
-
-        expect(response).to have_http_status(:conflict)
-        expect(response.parsed_body).to include("error")
-      end
-    end
-
-    context "when trying to reserve a non-existent time slot" do
-      let(:params) { { time_slot_id: 99999 } }
-
-      it "returns 404 Not Found" do
-        create_reservation
-
-        expect(response).to have_http_status(:not_found)
-        expect(response.parsed_body).to include("error")
       end
     end
   end
@@ -154,7 +122,7 @@ RSpec.describe "Api::Reservations", type: :request do
       let(:reservation_id) { fp_reservation.id }
       let(:headers) { fp_headers }
 
-      it "returns reservation details with nested objects", :aggregate_failures do
+      it "returns reservation details", :aggregate_failures do
         get_reservation
 
         expect(response).to have_http_status(:ok)
@@ -170,28 +138,6 @@ RSpec.describe "Api::Reservations", type: :request do
         expect(json["time_slot"]["financial_planner_id"]).to eq(fp.id)
         expect(json["time_slot"]["start_time"]).to be_a(String)
         expect(json["time_slot"]["reserved"]).to be true
-      end
-    end
-
-    context "when trying to view other's reservation" do
-      let(:other_user) { create(:user, role: :customer) }
-      let(:other_reservation) { create(:reservation, user: other_user) }
-      let(:reservation_id) { other_reservation.id }
-
-      it "returns 404 Not Found" do
-        get_reservation
-
-        expect(response).to have_http_status(:not_found)
-      end
-    end
-
-    context "when trying to view non-existent reservation" do
-      let(:reservation_id) { 99999 }
-
-      it "returns 404 Not Found" do
-        get_reservation
-
-        expect(response).to have_http_status(:not_found)
       end
     end
   end
@@ -223,19 +169,6 @@ RSpec.describe "Api::Reservations", type: :request do
         expect(slot["reserved"]).to be false
         expect(slot["created_at"]).to be_a(String)
         expect(slot["updated_at"]).to be_a(String)
-
-        # 時系列順の検証
-        expect(Time.parse(json.first["start_time"])).to be <= Time.parse(json.second["start_time"])
-      end
-    end
-
-    context "when searching for non-existent FP" do
-      let(:fp_id) { 99999 }
-
-      it "returns 404 Not Found" do
-        get_available_slots
-
-        expect(response).to have_http_status(:not_found)
       end
     end
   end

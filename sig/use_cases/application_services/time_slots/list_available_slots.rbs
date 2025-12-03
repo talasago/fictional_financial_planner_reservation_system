@@ -1,0 +1,12 @@
+module UseCases
+  module ApplicationServices
+    module TimeSlots
+      class ListAvailableSlots
+        class NotFoundError < StandardError
+        end
+
+        def self.call: (fp_id: Integer) -> _ActiveRecord_Relation[TimeSlot, Integer]
+      end
+    end
+  end
+end

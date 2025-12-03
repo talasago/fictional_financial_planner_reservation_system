@@ -18,6 +18,7 @@ class Reservation < ApplicationRecord
   def self.where: (user: User | nil) -> _ActiveRecord_Relation[Reservation, Integer]
                 | (time_slot: TimeSlot) -> _ActiveRecord_Relation[Reservation, Integer]
   def self.includes: (*Symbol | String associations) -> _ActiveRecord_Relation[Reservation, Integer]
+  def self.joins: (*Symbol | String associations) -> _ActiveRecord_Relation[Reservation, Integer]
   def self.find_by!: (id: Integer | String) -> Reservation
 
   private
