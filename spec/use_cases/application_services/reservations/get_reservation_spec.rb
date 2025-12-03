@@ -23,7 +23,7 @@ RSpec.describe UseCases::ApplicationServices::Reservations::GetReservation, type
         let(:user) { create(:user) }
 
         it "should raise NotFoundError" do
-          expect { subject }.to raise_error(described_class::NotFoundError, "リソースが見つかりません")
+          expect { subject }.to raise_error(described_class::NotFoundError, "指定された予約が見つかりません")
         end
       end
     end
@@ -48,7 +48,7 @@ RSpec.describe UseCases::ApplicationServices::Reservations::GetReservation, type
         subject { described_class.call(user: user, reservation_id: reservation.id) }
 
         it "should raise NotFoundError" do
-          expect { subject }.to raise_error(described_class::NotFoundError, "リソースが見つかりません")
+          expect { subject }.to raise_error(described_class::NotFoundError, "指定された予約が見つかりません")
         end
       end
     end
@@ -59,7 +59,7 @@ RSpec.describe UseCases::ApplicationServices::Reservations::GetReservation, type
       subject { described_class.call(user: user, reservation_id: 99999) }
 
       it "should raise NotFoundError" do
-        expect { subject }.to raise_error(described_class::NotFoundError, "リソースが見つかりません")
+        expect { subject }.to raise_error(described_class::NotFoundError, "指定された予約が見つかりません")
       end
     end
   end
