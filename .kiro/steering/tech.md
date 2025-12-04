@@ -20,11 +20,6 @@
 - **データベースアダプタ**: mysql2 (~> 0.5)
 - **スキーマ管理**: Ridgepole (`db/Schemafile`での宣言的スキーマ定義)
 
-### Railsインフラストラクチャ
-- **キャッシュ**: Solid Cache (データベースバックドキャッシング)
-- **バックグラウンドジョブ**: Solid Queue (データベースバックドActive Jobアダプタ)
-- **WebSocket**: Solid Cable (データベースバックドAction Cableアダプタ)
-
 ### デプロイとパフォーマンス
 - **コンテナ化**: Dockerfileによるサポート
 - **オーケストレーション**: Kamal (アプリケーションデプロイ)

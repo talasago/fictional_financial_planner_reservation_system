@@ -1,6 +1,17 @@
 require_relative "boot"
 
-require "rails/all"
+# Pick the frameworks you want:
+require "active_model/railtie"
+require "active_job/railtie"
+require "active_record/railtie"
+# require "active_storage/engine"
+require "action_controller/railtie"
+# require "action_mailer/railtie"
+# require "action_mailbox/engine"
+# require "action_text/engine"
+require "action_view/railtie"
+# require "action_cable/engine"
+require "rails/test_unit/railtie"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -17,7 +28,7 @@ module Workspace
     config.autoload_lib(ignore: %w[assets tasks])
 
     # カスタムバリデーターのパスを追加
-    config.autoload_paths << Rails.root.join("app/models/validators")
+    config.autoload_paths += [ Rails.root.join("app/models/validators") ]
 
     # カスタムモジュール配下のディレクトリをZeitwerkの管理から除外
     # これらのディレクトリは config/initializers/custom_autoload.rb で手動ロード
