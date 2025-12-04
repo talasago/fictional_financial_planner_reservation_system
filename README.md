@@ -53,16 +53,6 @@ Load seed data:
 bin/rails db:seed
 ```
 
-## Running the application
-
-Start the Rails server:
-
-```bash
-bin/rails server
-```
-
-The application will be available at `http://localhost:3000`
-
 ## Running tests
 
 Execute the test suite using RSpec:
