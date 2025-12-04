@@ -61,3 +61,6 @@ build-iPhoneSimulator/
 
 # RBS collection (型定義ライブラリキャッシュ)
 /.gem_rbs_collection/
+
+# Claude Code local settings
+.claude/settings.local.json
