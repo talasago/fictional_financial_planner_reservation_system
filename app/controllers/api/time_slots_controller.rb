@@ -2,6 +2,8 @@
 
 module Api
   class TimeSlotsController < ApplicationController
+    # HACK:ユースケース層を介さずに直接TimeSlotモデルを操作している
+
     def create
       authenticate_request!
       authorize_financial_planner!
