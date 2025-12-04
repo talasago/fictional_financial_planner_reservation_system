@@ -8,6 +8,14 @@ class TimeSlot < ApplicationRecord
 
   def user: () -> User
   def reservation: () -> Reservation?
+  def reserved?: () -> bool
+
+  def self.lock: () -> _ActiveRecord_Relation[TimeSlot, Integer]
+
+  # TimeSlot-specific query methods with column-aware types
+  def self.where: (user: User, reserved: bool) -> _ActiveRecord_Relation[TimeSlot, Integer]
+                | (user: User) -> _ActiveRecord_Relation[TimeSlot, Integer]
+                | (reserved: bool) -> _ActiveRecord_Relation[TimeSlot, Integer]
 
   private
 

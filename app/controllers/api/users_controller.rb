@@ -3,6 +3,7 @@
 module Api
   class UsersController < ApplicationController
     # POST /api/users
+    # HACK:ユースケース層を介さずに直接Userモデルを操作している
     def create
       user = User.new(user_params)
 

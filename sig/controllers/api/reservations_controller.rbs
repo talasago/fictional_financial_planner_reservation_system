@@ -1,0 +1,20 @@
+module Api
+  class ReservationsController < ApplicationController
+    def create: () -> void
+
+    def index: () -> void
+
+    def show: () -> void
+
+    def available_slots: () -> void
+
+    private
+    def reservation_response: (Reservation reservation) -> Hash[Symbol, untyped]
+
+    def time_slot_nested_response: (TimeSlot time_slot) -> Hash[Symbol, untyped]
+
+    def render_not_found: (StandardError exception) -> void
+
+    def render_conflict: (StandardError exception) -> void
+  end
+end

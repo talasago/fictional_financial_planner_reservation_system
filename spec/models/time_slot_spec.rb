@@ -5,15 +5,14 @@ require "rails_helper"
 RSpec.describe TimeSlot, type: :model do
   describe "associations" do
     it { should belong_to(:user) }
-    # TODO: タスク3.1でreservationsテーブル作成後に有効化
-    xit { should have_one(:reservation) }
+    it { should have_one(:reservation) }
   end
 
   describe "validations" do
     subject(:time_slot) { build(:time_slot, user: financial_planner, start_time: valid_start_time) }
 
     let(:financial_planner) { create(:user, :financial_planner) }
-    let(:valid_start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0) }
+    let(:valid_start_time) { next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0) }
 
     it { should validate_presence_of(:start_time).with_message("を入力してください") }
 
@@ -40,7 +39,7 @@ RSpec.describe TimeSlot, type: :model do
       subject(:time_slot) { build(:time_slot, user: financial_planner, start_time: start_time) }
 
       context "when start_time is in the past" do
-        let(:start_time) { 1.day.ago.change(hour: 10, min: 0, sec: 0) }
+        let(:start_time) { past_valid_weekday(weeks_ago: 1, hour: 10, min: 0) }
 
         it "is invalid with appropriate error message" do
           expect(time_slot).not_to be_valid
@@ -49,7 +48,7 @@ RSpec.describe TimeSlot, type: :model do
       end
 
       context "when start_time is in the future" do
-        let(:start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0) }
+        let(:start_time) { next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0) }
 
         it { should be_valid }
       end
@@ -62,13 +61,13 @@ RSpec.describe TimeSlot, type: :model do
       # ここではTimeSlotモデルが正しくBusinessHoursのバリデーションを呼び出すことを確認。
 
       context "when start_time is valid" do
-        let(:start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0) }
+        let(:start_time) { next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0) }
 
         it { should be_valid }
       end
 
       context "when start_time is invalid (営業時間外)" do
-        let(:start_time) { 1.week.from_now.change(hour: 9, min: 30, sec: 0) }
+        let(:start_time) { next_valid_weekday(weeks_ahead: 1, hour: 9, min: 30) }
 
         it "is invalid with appropriate error message" do
           expect(time_slot).not_to be_valid

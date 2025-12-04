@@ -22,7 +22,10 @@
       }
     }
   },
-  "forwardPorts": [3000, 3306],
-  "postCreateCommand": "bundle install && rails db:create",
+  "forwardPorts": [
+    3000,
+    3306
+  ],
+  "postCreateCommand": "bundle install && bin/rails db:create",
   "remoteUser": "vscode"
 }

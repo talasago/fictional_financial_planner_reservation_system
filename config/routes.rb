@@ -13,5 +13,9 @@ Rails.application.routes.draw do
     end
     resources :sessions, only: [ :create ]
     resources :time_slots, only: [ :create, :index, :destroy ]
+    resources :reservations, only: [ :create, :index, :show ]
+
+    # FPの空き枠取得エンドポイント
+    get "financial_planners/:fp_id/available_slots", to: "reservations#available_slots"
   end
 end
