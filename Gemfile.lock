@@ -409,7 +409,6 @@ DEPENDENCIES
   shoulda-matchers (~> 6.0)
   steep
   thruster
-  tzinfo-data
 
 BUNDLED WITH
    2.6.9

@@ -17,9 +17,6 @@ gem "puma", ">= 5.0"
 # Use JWT for authentication [https://github.com/jwt/ruby-jwt]
 gem "jwt"
 
-# Windows does not include zoneinfo files, so bundle the tzinfo-data gem
-gem "tzinfo-data", platforms: %i[ windows jruby ]
-
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
