@@ -28,7 +28,7 @@ module Workspace
     config.autoload_lib(ignore: %w[assets tasks])
 
     # カスタムバリデーターのパスを追加
-    config.autoload_paths += [Rails.root.join("app/models/validators")]
+    config.autoload_paths += [ Rails.root.join("app/models/validators") ]
 
     # カスタムモジュール配下のディレクトリをZeitwerkの管理から除外
     # これらのディレクトリは config/initializers/custom_autoload.rb で手動ロード
