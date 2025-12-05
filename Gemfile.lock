@@ -276,6 +276,10 @@ GEM
     rspec-mocks (3.13.7)
       diff-lcs (>= 1.2.0, < 2.0)
       rspec-support (~> 3.13.0)
+    rspec-openapi (0.21.2)
+      actionpack (>= 5.2.0)
+      rails-dom-testing
+      rspec-core
     rspec-parameterized (2.0.0)
       rspec-parameterized-core (>= 2, < 3)
       rspec-parameterized-table_syntax (>= 2, < 3)
@@ -403,6 +407,7 @@ DEPENDENCIES
   rails (~> 8.0.3)
   rbs
   ridgepole
+  rspec-openapi
   rspec-parameterized
   rspec-rails (~> 7.1)
   rubocop-rails-omakase
