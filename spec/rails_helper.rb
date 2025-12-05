@@ -9,6 +9,7 @@ abort("The Rails environment is running in production mode!") if Rails.env.produ
 # return unless Rails.env.test?
 require 'rspec/rails'
 # Add additional requires below this line. Rails is not loaded until this point!
+require 'rspec/openapi' if ENV['OPENAPI']
 
 # Requires supporting ruby files with custom matchers and macros, etc, in
 # spec/support/ and its subdirectories. Files matching `spec/**/*_spec.rb` are
@@ -62,4 +63,42 @@ RSpec.configure do |config|
   config.filter_rails_from_backtrace!
   # arbitrary gems may also be filtered via:
   # config.filter_gems_from_backtrace("gem name")
+end
+
+# rspec-openapi configuration
+# 環境変数OPENAPI=1を設定した場合のみOpenAPI定義を生成
+if ENV['OPENAPI']
+  RSpec::OpenAPI.path = Rails.root.join("openapi", "openapi.yaml").to_s
+  RSpec::OpenAPI.title = "Financial Planner Reservation System API"
+  RSpec::OpenAPI.application_version = "1.0.0"
+  RSpec::OpenAPI.info = {
+    description: "API for managing financial planner reservations"
+  }
+  RSpec::OpenAPI.servers = [
+    { url: "http://localhost:3000", description: "Development server" }
+  ]
+
+  # JWT Bearer認証のセキュリティスキーム定義
+  RSpec::OpenAPI.security_schemes = {
+    'BearerAuth' => {
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      description: 'JWT token for authentication. Include token in Authorization header as: Bearer {token}'
+    }
+  }
+
+  # 後処理フック: 401レスポンスを持つエンドポイントに自動的にsecurityを追加
+  RSpec::OpenAPI.post_process_hook = lambda do |_path, _records, spec|
+    spec[:paths]&.each do |endpoint_path, methods|
+      methods.each do |method_name, definition|
+        next unless definition.is_a?(Hash) # メソッド以外をスキップ
+
+        # 401レスポンスがある場合、認証が必要と判定
+        if definition[:responses]&.key?(:'401')
+          definition[:security] = [{ 'BearerAuth' => [] }]
+        end
+      end
+    end
+  end
 end
