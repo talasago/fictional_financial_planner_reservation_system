@@ -11,7 +11,6 @@ fictional_financial_planner_reservation_system/
 ├── lib/              # カスタムライブラリとモジュール
 ├── log/              # アプリケーションログ
 ├── public/           # 直接配信される静的ファイル
-├── storage/          # Active Storageファイル (使用時)
 ├── test/             # テストスイート
 ├── tmp/              # 一時ファイル
 ├── vendor/           # サードパーティコード (bundle install --pathで配置されたgem)
