@@ -1,0 +1,873 @@
+---
+openapi: 3.0.3
+info:
+  title: Financial Planner Reservation System API
+  version: 1.0.0
+  description: API for managing financial planner reservations
+servers:
+- url: http://localhost:3000
+  description: Development server
+paths:
+  "/api/financial_planners/{fp_id}/available_slots":
+    get:
+      summary: available_slots
+      tags:
+      - Api::Reservation
+      parameters:
+      - name: fp_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 656
+      responses:
+        '200':
+          description: returns only unreserved slots in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    financial_planner_id:
+                      type: integer
+                    start_time:
+                      type: string
+                    reserved:
+                      type: boolean
+                    created_at:
+                      type: string
+                    updated_at:
+                      type: string
+                  required:
+                  - id
+                  - financial_planner_id
+                  - start_time
+                  - reserved
+                  - created_at
+                  - updated_at
+              example:
+              - id: 496
+                financial_planner_id: 656
+                start_time: '2025-12-12T10:00:00.000Z'
+                reserved: false
+                created_at: '2025-12-05T11:57:01.408Z'
+                updated_at: '2025-12-05T11:57:01.408Z'
+              - id: 497
+                financial_planner_id: 656
+                start_time: '2025-12-12T10:30:00.000Z'
+                reserved: false
+                created_at: '2025-12-05T11:57:01.409Z'
+                updated_at: '2025-12-05T11:57:01.409Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+  "/api/reservations":
+    get:
+      summary: index
+      tags:
+      - Api::Reservation
+      responses:
+        '200':
+          description: returns reservations for own time slots with detailed attributes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    user_id:
+                      type: integer
+                    time_slot_id:
+                      type: integer
+                    time_slot:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        financial_planner_id:
+                          type: integer
+                        start_time:
+                          type: string
+                        reserved:
+                          type: boolean
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+                      required:
+                      - id
+                      - financial_planner_id
+                      - start_time
+                      - reserved
+                      - created_at
+                      - updated_at
+                    created_at:
+                      type: string
+                    updated_at:
+                      type: string
+                  required:
+                  - id
+                  - user_id
+                  - time_slot_id
+                  - time_slot
+                  - created_at
+                  - updated_at
+              example:
+              - id: 92
+                user_id: 648
+                time_slot_id: 489
+                time_slot:
+                  id: 489
+                  financial_planner_id: 647
+                  start_time: '2025-12-19T10:00:00.000Z'
+                  reserved: true
+                  created_at: '2025-12-05T11:57:01.272Z'
+                  updated_at: '2025-12-05T11:57:01.276Z'
+                created_at: '2025-12-05T11:57:01.275Z'
+                updated_at: '2025-12-05T11:57:01.275Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+    post:
+      summary: create
+      tags:
+      - Api::Reservation
+      responses:
+        '201':
+          description: creates reservation, returns 201, and marks slot as reserved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  user_id:
+                    type: integer
+                  time_slot_id:
+                    type: integer
+                  time_slot:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      financial_planner_id:
+                        type: integer
+                      start_time:
+                        type: string
+                      reserved:
+                        type: boolean
+                      created_at:
+                        type: string
+                      updated_at:
+                        type: string
+                    required:
+                    - id
+                    - financial_planner_id
+                    - start_time
+                    - reserved
+                    - created_at
+                    - updated_at
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+                required:
+                - id
+                - user_id
+                - time_slot_id
+                - time_slot
+                - created_at
+                - updated_at
+              example:
+                id: 86
+                user_id: 636
+                time_slot_id: 483
+                time_slot:
+                  id: 483
+                  financial_planner_id: 635
+                  start_time: '2025-12-12T10:00:00.000Z'
+                  reserved: true
+                  created_at: '2025-12-05T11:57:01.149Z'
+                  updated_at: '2025-12-05T11:57:01.160Z'
+                created_at: '2025-12-05T11:57:01.158Z'
+                updated_at: '2025-12-05T11:57:01.158Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+        '409':
+          description: should reject the reservation with conflict error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: この予約枠は既に予約されています
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                time_slot_id:
+                  type: string
+              required:
+              - time_slot_id
+            example:
+              time_slot_id: '483'
+      security:
+      - BearerAuth: []
+  "/api/reservations/{id}":
+    get:
+      summary: show
+      tags:
+      - Api::Reservation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 95
+      responses:
+        '200':
+          description: returns reservation details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  user_id:
+                    type: integer
+                  time_slot_id:
+                    type: integer
+                  time_slot:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      financial_planner_id:
+                        type: integer
+                      start_time:
+                        type: string
+                      reserved:
+                        type: boolean
+                      created_at:
+                        type: string
+                      updated_at:
+                        type: string
+                    required:
+                    - id
+                    - financial_planner_id
+                    - start_time
+                    - reserved
+                    - created_at
+                    - updated_at
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+                required:
+                - id
+                - user_id
+                - time_slot_id
+                - time_slot
+                - created_at
+                - updated_at
+              example:
+                id: 95
+                user_id: 654
+                time_slot_id: 492
+                time_slot:
+                  id: 492
+                  financial_planner_id: 653
+                  start_time: '2025-12-19T10:00:00.000Z'
+                  reserved: true
+                  created_at: '2025-12-05T11:57:01.357Z'
+                  updated_at: '2025-12-05T11:57:01.365Z'
+                created_at: '2025-12-05T11:57:01.363Z'
+                updated_at: '2025-12-05T11:57:01.363Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+  "/api/sessions":
+    post:
+      summary: create
+      tags:
+      - Api::Session
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+              required:
+              - user_id
+            example:
+              user_id: 659
+      responses:
+        '200':
+          description: should return 200 with JWT token and user information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      name:
+                        type: string
+                      role:
+                        type: string
+                    required:
+                    - id
+                    - name
+                    - role
+                required:
+                - token
+                - user
+              example:
+                token: eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo2NTksImV4cCI6MTc2NTAyMjIyMX0.-8rLvnWKlIo0crgXy0MHhxq0DHuDHza1FzMCdfO1WcQ
+                user:
+                  id: 659
+                  name: Jane Smith
+                  role: financial_planner
+        '400':
+          description: should return 400 with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: ユーザーIDが必要です
+        '404':
+          description: should return 404 with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: ユーザーが見つかりません
+  "/api/time_slots":
+    get:
+      summary: index
+      tags:
+      - Api::TimeSlot
+      parameters:
+      - name: financial_planner_id
+        in: query
+        required: false
+        schema:
+          type: integer
+        example: 999999
+      - name: is_reserved
+        in: query
+        required: false
+        schema:
+          type: string
+        example: 'false'
+      responses:
+        '200':
+          description: should return empty array
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  time_slots:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        financial_planner_id:
+                          type: integer
+                        start_time:
+                          type: string
+                        is_reserved:
+                          type: boolean
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+                      required:
+                      - id
+                      - financial_planner_id
+                      - start_time
+                      - is_reserved
+                      - created_at
+                      - updated_at
+                required:
+                - time_slots
+              example:
+                time_slots: []
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+    post:
+      summary: create
+      tags:
+      - Api::TimeSlot
+      responses:
+        '201':
+          description: should create a time slot and return 201 with all attributes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  time_slot:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      financial_planner_id:
+                        type: integer
+                      start_time:
+                        type: string
+                      is_reserved:
+                        type: boolean
+                      created_at:
+                        type: string
+                      updated_at:
+                        type: string
+                    required:
+                    - id
+                    - financial_planner_id
+                    - start_time
+                    - is_reserved
+                    - created_at
+                    - updated_at
+                required:
+                - time_slot
+              example:
+                time_slot:
+                  id: 501
+                  financial_planner_id: 664
+                  start_time: '2025-12-12T10:00:00Z'
+                  is_reserved: false
+                  created_at: '2025-12-05T11:57:01Z'
+                  updated_at: '2025-12-05T11:57:01Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+        '403':
+          description: should return 403 forbidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: この操作はファイナンシャルプランナーのみ実行できます
+        '422':
+          description: should return 422
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: string
+                required:
+                - errors
+              example:
+                errors:
+                - 日曜日は休業日です
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                time_slot:
+                  type: object
+                  properties:
+                    start_time:
+                      type: string
+                  required:
+                  - start_time
+              required:
+              - time_slot
+            example:
+              time_slot:
+                start_time: '2025-12-12T10:00:00Z'
+      security:
+      - BearerAuth: []
+  "/api/time_slots/{id}":
+    delete:
+      summary: destroy
+      tags:
+      - Api::TimeSlot
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 567
+      responses:
+        '204':
+          description: should delete the time slot and return 204
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+        '403':
+          description: should return 403 forbidden
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: この操作はファイナンシャルプランナーのみ実行できます
+        '404':
+          description: should return 404 with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 予約枠が見つかりません
+        '409':
+          description: should return 409 with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 予約済みの枠は削除できません
+      security:
+      - BearerAuth: []
+  "/api/users":
+    post:
+      summary: create
+      tags:
+      - Api::User
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    role:
+                      type: object
+                      items: {}
+                      properties: {}
+                  required:
+                  - name
+              required:
+              - user
+            example:
+              user:
+                name: John Doe
+                role: {}
+      responses:
+        '201':
+          description: should create a user with default customer role
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  role:
+                    type: string
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+                required:
+                - id
+                - name
+                - role
+                - created_at
+                - updated_at
+              example:
+                id: 729
+                name: John Doe
+                role: customer
+                created_at: '2025-12-05T11:57:02.246Z'
+                updated_at: '2025-12-05T11:57:02.246Z'
+        '400':
+          description: should not create a user and return 400 Bad Request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 'param is missing or the value is empty or invalid: user'
+        '422':
+          description: should not create a user and return validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: object
+                    properties:
+                      name:
+                        type: array
+                        items:
+                          type: string
+                      role:
+                        type: array
+                        items:
+                          type: string
+                required:
+                - errors
+              example:
+                errors:
+                  name:
+                  - can't be blank
+                  role:
+                  - "'123' is not a valid role"
+  "/api/users/financial_planners":
+    get:
+      summary: financial_planners
+      tags:
+      - Api::User
+      responses:
+        '200':
+          description: should return empty array with 200
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    name:
+                      type: string
+                    role:
+                      type: string
+                    created_at:
+                      type: string
+                    updated_at:
+                      type: string
+                  required:
+                  - id
+                  - name
+                  - role
+                  - created_at
+                  - updated_at
+              example: []
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+  "/api/users/me":
+    get:
+      summary: me
+      tags:
+      - Api::User
+      responses:
+        '200':
+          description: should return user profile with 200
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  role:
+                    type: string
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+                required:
+                - id
+                - name
+                - role
+                - created_at
+                - updated_at
+              example:
+                id: 731
+                name: Carrie Lind
+                role: financial_planner
+                created_at: '2025-12-05T11:57:02.347Z'
+                updated_at: '2025-12-05T11:57:02.347Z'
+        '401':
+          description: should return 401 unauthorized with error message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+              example:
+                error: 認証ヘッダーがありません
+      security:
+      - BearerAuth: []
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT token for authentication. Include token in Authorization header
+        as: Bearer {token}'
