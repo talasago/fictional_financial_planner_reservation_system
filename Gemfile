@@ -67,4 +67,7 @@ group :test do
 
   # Database cleaning strategies [https://github.com/DatabaseCleaner/database_cleaner]
   gem "database_cleaner-active_record"
+
+  # OpenAPI schema generation from RSpec tests [https://github.com/exoego/rspec-openapi]
+  gem "rspec-openapi"
 end
