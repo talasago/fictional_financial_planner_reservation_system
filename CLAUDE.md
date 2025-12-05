@@ -91,11 +91,6 @@ docker exec $CONTAINER bin/rails db:ridgepole:apply            # スキーマ変
 - 変更は冪等性があり、バージョン管理される
 - Railsマイグレーションを作成しないこと（`rails generate migration`は使用しない）
 
-### バックグラウンド処理
-- **キャッシュ**: Solid Cache（データベースバックド）
-- **ジョブ**: Solid Queue（データベースバックドActive Job）
-- **WebSocket**: Solid Cable（データベースバックドAction Cable）
-
 ## コード構成パターン
 
 ### APIコントローラー
