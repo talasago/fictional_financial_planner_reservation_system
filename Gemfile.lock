@@ -191,13 +191,13 @@ GEM
       racc (~> 1.4)
     ostruct (0.6.3)
     parallel (1.27.0)
-    parser (3.3.9.0)
+    parser (3.3.10.0)
       ast (~> 2.4.1)
       racc
     pp (0.6.2)
       prettyprint
     prettyprint (0.2.0)
-    prism (1.5.1)
+    prism (1.6.0)
     proc_to_ast (0.2.0)
       parser
       rouge
@@ -280,16 +280,16 @@ GEM
       actionpack (>= 5.2.0)
       rails-dom-testing
       rspec-core
-    rspec-parameterized (2.0.0)
+    rspec-parameterized (2.0.1)
       rspec-parameterized-core (>= 2, < 3)
       rspec-parameterized-table_syntax (>= 2, < 3)
-    rspec-parameterized-core (2.0.0)
+    rspec-parameterized-core (2.0.1)
       parser
       prism
       proc_to_ast (>= 0.2.0)
       rspec (>= 2.13, < 4)
       unparser
-    rspec-parameterized-table_syntax (2.0.0)
+    rspec-parameterized-table_syntax (2.0.1)
       binding_of_caller
       rspec-parameterized-core (>= 2, < 3)
     rspec-rails (7.1.1)
