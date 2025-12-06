@@ -11,14 +11,15 @@ module Api
       # steep:ignore:start
       # authenticate_request!とauthorize_financial_planner!を呼び出した後、
       # current_userは必ず存在する（nilではない）が、型推論では判別できないため無視
-      time_slot = current_user.time_slots.build(time_slot_params)
+      time_slot = UseCases::ApplicationServices::TimeSlots::CreateTimeSlot.call(
+        financial_planner: current_user,
+        start_time: time_slot_params[:start_time]
+      )
       # steep:ignore:end
 
-      if time_slot.save
-        render json: { time_slot: time_slot_response(time_slot) }, status: :created
-      else
-        render json: { errors: time_slot.errors.messages.values.flatten }, status: :unprocessable_entity
-      end
+      render json: { time_slot: time_slot_response(time_slot) }, status: :created
+    rescue UseCases::ApplicationServices::TimeSlots::CreateTimeSlot::ValidationError => e
+      render json: { errors: e.errors.messages.values.flatten }, status: :unprocessable_entity
     end
 
     def index

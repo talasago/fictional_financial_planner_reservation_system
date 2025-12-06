@@ -1,0 +1,15 @@
+module UseCases
+  module ApplicationServices
+    module TimeSlots
+      class CreateTimeSlot
+        class ValidationError < StandardError
+          attr_reader errors: ActiveModel::Errors
+
+          def initialize: (ActiveModel::Errors errors) -> void
+        end
+
+        def self.call: (financial_planner: User, start_time: Time) -> TimeSlot
+      end
+    end
+  end
+end
