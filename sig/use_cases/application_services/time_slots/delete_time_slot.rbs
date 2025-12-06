@@ -1,0 +1,21 @@
+module UseCases
+  module ApplicationServices
+    module TimeSlots
+      class DeleteTimeSlot
+        class NotFoundError < StandardError
+          def initialize: (?String message) -> void
+        end
+
+        class ReservedError < StandardError
+          def initialize: (?String message) -> void
+        end
+
+        class DeletionError < StandardError
+          def initialize: (?String message) -> void
+        end
+
+        def self.call: (financial_planner: User, time_slot_id: Integer | String) -> void
+      end
+    end
+  end
+end
