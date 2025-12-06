@@ -53,6 +53,32 @@ RSpec.describe "Api::Users", type: :request do
         end
       end
     end
+
+    context "日本語エラーメッセージ" do
+      context "when user parameter is missing" do
+        let(:params) { {} }
+
+        it "should return Japanese error message for missing parameter", :aggregate_failures do
+          subject
+          expect(response).to have_http_status(:bad_request)
+
+          json_response = response.parsed_body
+          expect(json_response["error"]).to eq("必須パラメータ user が指定されていません")
+        end
+      end
+
+      context "when role is invalid" do
+        let(:user_params) { { name: "John Doe", role: "invalid_role" } }
+
+        it "should return Japanese error message for invalid role", :aggregate_failures do
+          subject
+          expect(response).to have_http_status(:unprocessable_entity)
+
+          json_response = response.parsed_body
+          expect(json_response["errors"]["role"]).to include("invalid_role は無効な値です")
+        end
+      end
+    end
   end
 
   describe "GET /api/users/me" do
