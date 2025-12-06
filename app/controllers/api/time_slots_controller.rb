@@ -2,8 +2,6 @@
 
 module Api
   class TimeSlotsController < ApplicationController
-    # HACK:ユースケース層を介さずに直接TimeSlotモデルを操作している
-
     def create
       authenticate_request!
       authorize_financial_planner!
@@ -25,13 +23,13 @@ module Api
     def index
       authenticate_request!
 
-      time_slots = TimeSlot.all
-                     .then { |scope| params[:financial_planner_id].present? ? scope.where(user_id: params[:financial_planner_id]) : scope }
-                     .then { |scope| params[:is_reserved].present? ? scope.where(reserved: params[:is_reserved] == "true") : scope }
-                     .order(:start_time)
+      time_slots = UseCases::ApplicationServices::TimeSlots::ListTimeSlots.call(
+        financial_planner_id: params[:financial_planner_id],
+        is_reserved: params[:is_reserved]&.to_boolean
+      )
 
-      render json: { time_slots: time_slots.map(&method(:time_slot_response)) }, status: :ok
-      # render json: { time_slots: time_slots.map { |slot| time_slot_response(slot) } }, status: :ok と同じ
+      # 理由：ActiveRecord_Relationにmapメソッドの型定義がないため
+      render json: { time_slots: time_slots.map(&method(:time_slot_response)) }, status: :ok # steep:ignore
     end
 
     def destroy

@@ -1,0 +1,9 @@
+module UseCases
+  module ApplicationServices
+    module TimeSlots
+      class ListTimeSlots
+        def self.call: (?financial_planner_id: Integer?, ?is_reserved: bool?) -> _ActiveRecord_Relation[TimeSlot, Integer]
+      end
+    end
+  end
+end
