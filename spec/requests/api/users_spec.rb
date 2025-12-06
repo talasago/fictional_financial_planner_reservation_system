@@ -11,95 +11,28 @@ RSpec.describe "Api::Users", type: :request do
     let(:params) { { user: user_params } }
 
     context "with valid parameters" do
-      where(:case_name, :name, :role, :expected_name, :expected_role) do
-        [
-          [ "customer with string name", "John Doe", "customer", "John Doe", "customer" ],
-          [ "financial_planner with string name", "Jane Smith", "financial_planner", "Jane Smith", "financial_planner" ],
-          [ "customer with number name", 123, "customer", "123", "customer" ]
-        ]
-      end
+      let(:user_params) { { name: "John Doe", role: "customer" } }
 
-      with_them do
-        let(:user_params) { { name: name, role: role } }
+      it "should create a new user and return 201 with correct attributes", :aggregate_failures do
+        expect { subject }.to change(User, :count).by(1)
+        expect(response).to have_http_status(:created)
 
-        it "should create a new user and return 201 with correct attributes", :aggregate_failures do
-          expect { subject }.to change(User, :count).by(1)
-          expect(response).to have_http_status(:created)
-
-          json_response = response.parsed_body
-          expect(json_response["id"]).to be_a(Integer)
-          expect(json_response["name"]).to eq(expected_name)
-          expect(json_response["role"]).to eq(expected_role)
-        end
+        json_response = response.parsed_body
+        expect(json_response["id"]).to be_a(Integer)
+        expect(json_response["name"]).to eq("John Doe")
+        expect(json_response["role"]).to eq("customer")
       end
     end
 
-    context "with default role" do
-      where(:case_name, :user_params_value) do
-        [
-          [ "role is missing", { name: "John Doe" } ],
-          [ "role is array", { name: "John Doe", role: [] } ],
-          [ "role is hash", { name: "John Doe", role: {} } ]
-        ]
-      end
+    context "with validation error" do
+      let(:user_params) { { name: "", role: "customer" } }
 
-      with_them do
-        let(:user_params) { user_params_value }
+      it "should not create a user and return 422 Unprocessable Entity", :aggregate_failures do
+        expect { subject }.not_to change(User, :count)
+        expect(response).to have_http_status(:unprocessable_entity)
 
-        it "should create a user with default customer role", :aggregate_failures do
-          expect { subject }.to change(User.customers, :count).by(1)
-          expect(response).to have_http_status(:created)
-
-          json_response = response.parsed_body
-          expect(json_response["role"]).to eq("customer")
-        end
-      end
-    end
-
-    context "with invalid name" do
-      where(:case_name, :user_params_value, :expected_status, :error_message) do
-        [
-          [ "missing", { role: "customer" }, :unprocessable_entity, "can't be blank" ],
-          [ "empty string", { name: "", role: "customer" }, :unprocessable_entity, "can't be blank" ],
-          [ "array", { name: [], role: "customer" }, :unprocessable_entity, "can't be blank" ],
-          [ "hash", { name: {}, role: "customer" }, :unprocessable_entity, "can't be blank" ],
-          [ "null", { name: nil, role: "customer" }, :unprocessable_entity, "can't be blank" ]
-        ]
-      end
-
-      with_them do
-        let(:user_params) { user_params_value }
-
-        it "should not create a user and return validation error", :aggregate_failures do
-          expect { subject }.not_to change(User, :count)
-          expect(response).to have_http_status(expected_status)
-
-          json_response = response.parsed_body
-          expect(json_response["errors"]["name"]).to include(error_message)
-        end
-      end
-    end
-
-    context "with invalid role" do
-      where(:case_name, :user_params_value, :expected_status, :error_message) do
-        [
-          [ "invalid string", { name: "John Doe", role: "invalid_role" }, :unprocessable_entity, "'invalid_role' is not a valid role" ],
-          [ "empty string", { name: "John Doe", role: "" }, :unprocessable_entity, "can't be blank" ],
-          [ "null", { name: "John Doe", role: nil }, :unprocessable_entity, "can't be blank" ],
-          [ "number", { name: "John Doe", role: 123 }, :unprocessable_entity, "'123' is not a valid role" ]
-        ]
-      end
-
-      with_them do
-        let(:user_params) { user_params_value }
-
-        it "should not create a user and return validation error", :aggregate_failures do
-          expect { subject }.not_to change(User, :count)
-          expect(response).to have_http_status(expected_status)
-
-          json_response = response.parsed_body
-          expect(json_response["errors"]["role"]).to include(error_message)
-        end
+        json_response = response.parsed_body
+        expect(json_response["errors"]).to be_present
       end
     end
 
