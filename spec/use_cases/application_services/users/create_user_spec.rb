@@ -36,7 +36,7 @@ RSpec.describe UseCases::ApplicationServices::Users::CreateUser, type: :use_case
         expect { subject }.to raise_error(
           UseCases::ApplicationServices::Users::CreateUser::ValidationError
         ) do |error|
-          expect(error.errors.messages[:name]).to include("can't be blank")
+          expect(error.errors.messages[:name]).to include("を入力してください")
         end
       end
     end
@@ -49,7 +49,7 @@ RSpec.describe UseCases::ApplicationServices::Users::CreateUser, type: :use_case
         expect { subject }.to raise_error(
           UseCases::ApplicationServices::Users::CreateUser::ValidationError
         ) do |error|
-          expect(error.errors.messages[:role]).to include("'invalid_role' is not a valid role")
+          expect(error.errors.messages[:role]).to include("invalid_role は無効な値です")
         end
       end
     end
@@ -72,7 +72,7 @@ RSpec.describe UseCases::ApplicationServices::Users::CreateUser, type: :use_case
           expect { subject }.to raise_error(
             UseCases::ApplicationServices::Users::CreateUser::ValidationError
           ) do |error|
-            expect(error.errors.messages[:name]).to include("can't be blank")
+            expect(error.errors.messages[:name]).to include("を入力してください")
           end
         end
       end

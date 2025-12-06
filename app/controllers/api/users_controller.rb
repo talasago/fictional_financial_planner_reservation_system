@@ -9,7 +9,8 @@ module Api
     rescue UseCases::ApplicationServices::Users::CreateUser::ValidationError => e
       render json: { errors: e.errors.messages }, status: :unprocessable_entity
     rescue ActionController::ParameterMissing => e
-      render json: { error: e.message }, status: :bad_request
+      param_name = e.param.to_s
+      render json: { error: "必須パラメータ #{param_name} が指定されていません" }, status: :bad_request
     end
 
     # GET /api/users/me

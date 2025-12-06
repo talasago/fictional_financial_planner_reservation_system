@@ -2,9 +2,34 @@ require 'rails_helper'
 
 RSpec.describe User, type: :model do
   describe 'バリデーション' do
-    it { should validate_presence_of(:name) }
-    it { should validate_length_of(:name).is_at_most(100) }
-    it { should validate_presence_of(:role) }
+    describe 'error messages' do
+      context 'when name is blank' do
+        subject { User.new(name: '', role: :customer) }
+
+        it 'should return Japanese error message' do
+          subject.valid?
+          expect(subject.errors.messages[:name]).to include('を入力してください')
+        end
+      end
+
+      context 'when name exceeds 100 characters' do
+        subject { User.new(name: 'a' * 101, role: :customer) }
+
+        it 'should return Japanese error message' do
+          subject.valid?
+          expect(subject.errors.messages[:name]).to include('は100文字以内で入力してください')
+        end
+      end
+
+      context 'when role is blank' do
+        subject { User.new(name: 'Test User', role: nil) }
+
+        it 'should return Japanese error message' do
+          subject.valid?
+          expect(subject.errors.messages[:role]).to include('を入力してください')
+        end
+      end
+    end
   end
 
   describe 'enum' do

@@ -25,9 +25,14 @@ module UseCases
           # Handle enum validation errors
           # Extract attribute name from error message: "'value' is not a valid role" -> :role
           user = User.new
-          attribute = e.message.match(/is not a valid (\w+)/)&.[](1)&.to_sym || :base
-          user.errors.add(attribute, e.message)
-          raise ValidationError.new(user.errors), e.message
+          if e.message.match?(/is not a valid (\w+)/)
+            attribute = e.message.match(/is not a valid (\w+)/)[1].to_sym
+            invalid_value = e.message.match(/'([^']+)'/)[1]
+            user.errors.add(attribute, "#{invalid_value} は無効な値です")
+          else
+            user.errors.add(:base, e.message)
+          end
+          raise ValidationError.new(user.errors), user.errors.full_messages.join(", ")
         end
       end
     end
