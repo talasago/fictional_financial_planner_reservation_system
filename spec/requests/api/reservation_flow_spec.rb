@@ -10,7 +10,7 @@ RSpec.describe "Api::ReservationFlow", type: :request do
     let(:customer_user) { create(:user, name: "佐藤太郎") }
     let(:fp_token) { Infrastructure::JwtDecoder.encode({ user_id: fp_user.id }) }
     let(:customer_token) { Infrastructure::JwtDecoder.encode({ user_id: customer_user.id }) }
-    let(:valid_start_time) { 1.week.from_now.change(hour: 10, min: 0, sec: 0, usec: 0) }
+    let(:valid_start_time) { next_valid_weekday(weeks_ahead: 1, hour: 10, min: 0, sec: 0) }
 
     context "when FP creates time slot and customer books it" do
       it "should successfully complete the reservation flow", :aggregate_failures do
