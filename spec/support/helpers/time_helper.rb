@@ -8,6 +8,8 @@ module TimeHelper
 
     # 日曜日(wday == 0)の場合は翌日(月曜日)にシフト
     target_time += 1.day if target_time.wday == 0
+    # 土曜日(wday == 6)の場合は2日後(月曜日)にシフト
+    target_time += 2.days if target_time.wday == 6
 
     target_time
   end

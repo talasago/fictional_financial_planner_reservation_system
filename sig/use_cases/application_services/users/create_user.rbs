@@ -1,0 +1,15 @@
+module UseCases
+  module ApplicationServices
+    module Users
+      class CreateUser
+        class ValidationError < StandardError
+          attr_reader errors: ActiveModel::Errors
+
+          def initialize: (ActiveModel::Errors errors) -> void
+        end
+
+        def self.call: (**untyped user_params) -> User
+      end
+    end
+  end
+end

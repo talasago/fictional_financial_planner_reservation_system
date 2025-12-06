@@ -10,7 +10,7 @@ RSpec.describe "Api::ReservationCrudFlow", type: :request do
     let(:customer_user) { create(:user, name: "鈴木一郎") }
     let(:fp_token) { Infrastructure::JwtDecoder.encode({ user_id: fp_user.id }) }
     let(:customer_token) { Infrastructure::JwtDecoder.encode({ user_id: customer_user.id }) }
-    let(:valid_start_time) { 1.week.from_now.change(hour: 14, min: 0, sec: 0, usec: 0) }
+    let(:valid_start_time) { next_valid_weekday(weeks_ahead: 1, hour: 14, min: 0, sec: 0) }
 
     it "should successfully create, list, and view reservations", :aggregate_failures do
       # FPユーザーが予約枠を作成（POST /api/time_slots）

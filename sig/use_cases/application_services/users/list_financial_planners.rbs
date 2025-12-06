@@ -1,0 +1,9 @@
+module UseCases
+  module ApplicationServices
+    module Users
+      class ListFinancialPlanners
+        def self.call: () -> _ActiveRecord_Relation[User, Integer]
+      end
+    end
+  end
+end

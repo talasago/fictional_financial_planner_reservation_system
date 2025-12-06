@@ -96,7 +96,7 @@ if ENV['OPENAPI']
 
         # 401レスポンスがある場合、認証が必要と判定
         if definition[:responses]&.key?(:'401')
-          definition[:security] = [{ 'BearerAuth' => [] }]
+          definition[:security] = [ { 'BearerAuth' => [] } ]
         end
       end
     end

@@ -2,8 +2,6 @@
 
 module Api
   class TimeSlotsController < ApplicationController
-    # HACK:ユースケース層を介さずに直接TimeSlotモデルを操作している
-
     def create
       authenticate_request!
       authorize_financial_planner!
@@ -11,26 +9,27 @@ module Api
       # steep:ignore:start
       # authenticate_request!とauthorize_financial_planner!を呼び出した後、
       # current_userは必ず存在する（nilではない）が、型推論では判別できないため無視
-      time_slot = current_user.time_slots.build(time_slot_params)
+      time_slot = UseCases::ApplicationServices::TimeSlots::CreateTimeSlot.call(
+        financial_planner: current_user,
+        start_time: time_slot_params[:start_time]
+      )
       # steep:ignore:end
 
-      if time_slot.save
-        render json: { time_slot: time_slot_response(time_slot) }, status: :created
-      else
-        render json: { errors: time_slot.errors.messages.values.flatten }, status: :unprocessable_entity
-      end
+      render json: { time_slot: time_slot_response(time_slot) }, status: :created
+    rescue UseCases::ApplicationServices::TimeSlots::CreateTimeSlot::ValidationError => e
+      render json: { errors: e.errors.messages.values.flatten }, status: :unprocessable_entity
     end
 
     def index
       authenticate_request!
 
-      time_slots = TimeSlot.all
-                     .then { |scope| params[:financial_planner_id].present? ? scope.where(user_id: params[:financial_planner_id]) : scope }
-                     .then { |scope| params[:is_reserved].present? ? scope.where(reserved: params[:is_reserved] == "true") : scope }
-                     .order(:start_time)
+      time_slots = UseCases::ApplicationServices::TimeSlots::ListTimeSlots.call(
+        financial_planner_id: params[:financial_planner_id],
+        is_reserved: params[:is_reserved]&.to_boolean
+      )
 
-      render json: { time_slots: time_slots.map(&method(:time_slot_response)) }, status: :ok
-      # render json: { time_slots: time_slots.map { |slot| time_slot_response(slot) } }, status: :ok と同じ
+      # 理由：ActiveRecord_Relationにmapメソッドの型定義がないため
+      render json: { time_slots: time_slots.map(&method(:time_slot_response)) }, status: :ok # steep:ignore
     end
 
     def destroy
@@ -40,24 +39,19 @@ module Api
       # steep:ignore:start
       # authenticate_request!とauthorize_financial_planner!を呼び出した後、
       # current_userは必ず存在する（nilではない）が、型推論では判別できないため無視
-      time_slot = current_user.time_slots.find_by(id: params[:id])
+      UseCases::ApplicationServices::TimeSlots::DeleteTimeSlot.call(
+        financial_planner: current_user,
+        time_slot_id: params[:id]
+      )
       # steep:ignore:end
 
-      if time_slot.nil?
-        render json: { error: "予約枠が見つかりません" }, status: :not_found
-        return
-      end
-
-      if time_slot.reserved?
-        render json: { error: "予約済みの枠は削除できません" }, status: :conflict
-        return
-      end
-
-      if time_slot.destroy
-        head :no_content
-      else
-        render json: { error: "削除に失敗しました" }, status: :internal_server_error
-      end
+      head :no_content
+    rescue UseCases::ApplicationServices::TimeSlots::DeleteTimeSlot::NotFoundError => e
+      render json: { error: e.message }, status: :not_found
+    rescue UseCases::ApplicationServices::TimeSlots::DeleteTimeSlot::ReservedError => e
+      render json: { error: e.message }, status: :conflict
+    rescue UseCases::ApplicationServices::TimeSlots::DeleteTimeSlot::DeletionError => e
+      render json: { error: e.message }, status: :internal_server_error
     end
 
     private
