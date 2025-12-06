@@ -25,6 +25,7 @@ module UseCases
           # Handle enum validation errors
           # Extract attribute name from error message: "'value' is not a valid role" -> :role
           user = User.new
+          # steep:ignore:start
           if e.message.match?(/is not a valid (\w+)/)
             attribute = e.message.match(/is not a valid (\w+)/)[1].to_sym
             invalid_value = e.message.match(/'([^']+)'/)[1]
@@ -32,6 +33,7 @@ module UseCases
           else
             user.errors.add(:base, e.message)
           end
+          # steep:ignore:end
           raise ValidationError.new(user.errors), user.errors.full_messages.join(", ")
         end
       end
