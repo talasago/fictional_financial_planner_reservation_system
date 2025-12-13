@@ -172,10 +172,6 @@ end
 注: MySQLサービスの設定（`image: mysql:8.0.35`、`MYSQL_ALLOW_EMPTY_PASSWORD`）は
 GitHub Actionsの制限により`ci.yml`内で直接定義
 
-**本番環境（Render + Aiven MySQL）:**
-- `DATABASE_URL`: SSLを含む完全なデータベースURL（形式: `mysql2://user:pass@host:port/database?ssl-mode=REQUIRED`）
-- `RAILS_ENV`: Rails環境（例: production）
-- `RAILS_MASTER_KEY`: 認証情報暗号化用のマスターキー
 
 ### デプロイコマンド
 ```bash
