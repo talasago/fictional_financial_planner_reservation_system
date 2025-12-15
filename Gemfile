@@ -63,7 +63,7 @@ end
 
 group :test do
   # Model matchers for RSpec [https://github.com/thoughtbot/shoulda-matchers]
-  gem "shoulda-matchers", "~> 6.0"
+  gem "shoulda-matchers", "~> 7.0"
 
   # Database cleaning strategies [https://github.com/DatabaseCleaner/database_cleaner]
   gem "database_cleaner-active_record"
